@@ -8,8 +8,8 @@ const assetKey = process.env.rowaCloudApiLegacyAsset
     ? envDecrypt(process.env.airKey, process.env.rowaCloudApiLegacyAsset)
     : null;
 
-// a cache keyed by ids a visitor picks has to stop somewhere, past this the oldest goes. the rowa board is ~900
-// players. an open cloud user carries its bio, 180 to 580 bytes measured, so 10k of them is ~15 MB at worst
+// a cache keyed by ids a visitor picks has to stop somewhere, past this the oldest goes. the whole rowa game was
+// ~200 saves in 2026-11. an open cloud user carries its bio, 180 to 580 bytes measured, so 10k of them is ~15 MB at worst
 const CACHE_MAX = 10000;
 function remember(map, key, value) {
     map.set(key, value);
@@ -19,17 +19,26 @@ function remember(map, key, value) {
 
 // the rowa player datastore, list it or add /<userid> for one entry
 const ENTRIES = 'https://apis.roblox.com/cloud/v2/universes/8502229770/data-stores/plrDataV3/scopes/global/entries';
+// the ranked board, an ordered datastore of userid -> max(0, round(rating)). the game writes a row when its
+// player leaves a server, once they have 5 weight of rated fights, and never removes one. needs the key's
+// universe.ordered-data-store.scope.entry:read
+const BOARD = 'https://apis.roblox.com/cloud/v2/universes/8502229770/ordered-data-stores/ratingBoardV1/scopes/global/entries';
 
 // the entry value, undefined if roblox has none for that id
 async function getPlrData(userid) {
-    const rbxApiRes = await fetch(`${ENTRIES}/${encodeURIComponent(userid)}`, { headers: { 'x-api-key': rbxApiKey }});
-    const data = await rbxApiRes.json();
-    console.log(userid, data)
-    return data.value;
+    // digits only, same as idtoname: an id of .. would resolve this url onto another open cloud path with our key
+    if (!/^\d+$/.test(String(userid))) return undefined;
+    const res = await fetch(`${ENTRIES}/${encodeURIComponent(userid)}`, {
+        headers: { 'x-api-key': rbxApiKey },
+        signal: AbortSignal.timeout(8000)
+    });
+    if (res.status === 404) return undefined;
+    if (!res.ok) throw new Error(`save ${userid} ${res.status}`);
+    return (await res.json()).value;
 }
 
 // the cdn urls come back tagged 30DAY so they are stable for ages, and this shares
-// the same 1k/min open cloud quota as the datastore crawl. worth not refetching.
+// the same 1k/min open cloud quota as the rowa board. worth not refetching.
 const thumbCache = new Map(); // String(user id) -> image url
 
 async function getThumb(userid) {
@@ -86,4 +95,4 @@ function getAsset(id) {
     return job;
 }
 
-module.exports = { rbxApiKey, assetKey, ENTRIES, getPlrData, getThumb, getAsset, remember };
+module.exports = { rbxApiKey, assetKey, ENTRIES, BOARD, getPlrData, getThumb, getAsset, remember };

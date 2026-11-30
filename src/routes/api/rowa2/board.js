@@ -1,0 +1,92 @@
+const { rbxApiKey, BOARD, getPlrData } = require('../../rblxapp/rowautils.js');
+
+// the ranked board and the save of each player on it, best first. players off the board are
+// never fetched. a row and its save both change when that player leaves a server, so a save is
+// only fetched again once its rating moves, or after an hour for anything else in it
+const BOARD_TTL = 5 * 60 * 1000;
+const SAVE_TTL = 60 * 60 * 1000;
+
+// a page is up to 100 rows, so this is one call until the board passes 100 players
+async function listBoard() {
+  const rows = [];
+  let pageToken = '';
+  do {
+    // built by hand, URLSearchParams would send the space as + and roblox wants %20
+    const url = `${BOARD}?orderBy=value%20desc&maxPageSize=100` + (pageToken ? `&pageToken=${encodeURIComponent(pageToken)}` : '');
+    const res = await fetch(url, { headers: { 'x-api-key': rbxApiKey }, signal: AbortSignal.timeout(8000) });
+    if (!res.ok) throw new Error(`board ${res.status} ${(await res.text()).slice(0, 200)}`);
+    const body = await res.json();
+    for (const e of body.orderedDataStoreEntries || []) rows.push({ id: String(e.id), rating: Number(e.value) });
+    pageToken = body.nextPageToken || '';
+  } while (pageToken);
+  return rows;
+}
+
+// the promise is the cache, so two people loading at once share one call. a failed one is dropped,
+// unless a newer one already took its place. a rank only needs this, not the saves
+let list = null;
+function rows() {
+  if (!list || Date.now() - list.at > BOARD_TTL) {
+    const data = listBoard();
+    list = { at: Date.now(), data };
+    data.catch(() => { if (list?.data === data) list = null; });
+  }
+  return list.data;
+}
+
+// 8 at a time, the first load after a boot asks for every save at once
+let active = 0;
+const queue = [];
+function pump() {
+  while (active < 8 && queue.length) {
+    active++;
+    queue.shift()().finally(() => { active--; pump(); });
+  }
+}
+const limited = fn => new Promise((resolve, reject) => { queue.push(() => fn().then(resolve, reject)); pump(); });
+
+const saves = new Map(); // userid -> { rating, at, job }
+function save({ id, rating }) {
+  let s = saves.get(id);
+  if (!s || s.rating !== rating || Date.now() - s.at > SAVE_TTL) {
+    const job = limited(() => getPlrData(id));
+    s = { rating, at: Date.now(), job };
+    saves.set(id, s);
+    job.catch(() => { if (saves.get(id) === s) saves.delete(id); });
+  }
+  return s.job;
+}
+
+// the rows with their saves joined on, once per list. a save that fails keeps its row, with no
+// stats, so nobody below it moves up a place
+let joined = null;
+function players() {
+  const from = rows();
+  if (joined?.from !== from) {
+    joined = {
+      from,
+      data: from.then(list => Promise.all(list.map(async row => ({
+        ...row,
+        value: await save(row).catch(err => { console.error('[rowa board]', err.message); return null; })
+      }))))
+    };
+  }
+  return joined.data;
+}
+
+module.exports = async (req, res) => {
+  try {
+    res.json(await players());
+  } catch (err) {
+    console.error('[rowa board]', err.message);
+    res.status(502).json({ error: 'board unavailable' });
+  }
+};
+
+// where one player sits, null when they are not on the board or it is down. the rig route only
+// builds avatars for players on it, /rowa/:id shows the rank
+module.exports.rankOf = async id => {
+  const list = await rows().catch(() => []);
+  const i = list.findIndex(p => p.id === String(id));
+  return i < 0 ? null : { rank: i + 1, rating: list[i].rating };
+};

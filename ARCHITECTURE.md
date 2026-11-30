@@ -193,7 +193,7 @@ flowchart LR
   PG --> B1["notes<br/>the guestbook"]
 
   APP --> RBX{{"roblox open cloud"}}
-  RBX --> C1["plrDataV3 datastore<br/>feeds /api/rowa/all and leaderboards"]
+  RBX --> C1["ratingBoardV1 ordered board, plrDataV3 saves<br/>feed /api/rowa/board, ranked players only"]
   RBX --> C2["users, thumbnails, asset delivery<br/>the rowa2 figures"]
 
   APP --> RBXP{{"roblox public apis"}}

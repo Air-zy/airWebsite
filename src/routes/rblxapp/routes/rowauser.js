@@ -1,6 +1,7 @@
 const { readFile } = require('fs').promises;
 const { getThumb, getPlrData } = require('../rowautils');
 const { idtoname } = require('../rblxutils');
+const { rankOf } = require('../../api/rowa2/board.js');
 module.exports = async (req, res, next) => {
   const num_id = Number(req.params.userid);
   if (!Number.isInteger(num_id)) {
@@ -8,20 +9,22 @@ module.exports = async (req, res, next) => {
   }
 
   const id = String(req.params.userid || '');
-  let loss = '0', wins = '0', elo = '0';
+  let loss = '0', wins = '0';
   let displayName = id;
 
-  // the same calls /api/rowa/:id and /api/roblox-user/:id make, without a round trip back into this server
-  const [rowaRes, robloxRes] = await Promise.allSettled([getPlrData(id), idtoname(id)]);
+  // the same calls /api/rowa/:id and /api/roblox-user/:id make, without a round trip back into this server.
+  // the save only has the fight log a rating is solved from, the number itself comes off the board
+  const [rowaRes, robloxRes, spot] = await Promise.allSettled([getPlrData(id), idtoname(id), rankOf(id)]);
 
   if (rowaRes.status === 'fulfilled') {
     const data = rowaRes.value || {}; // no datastore entry for this id
     loss = String(data.loss ?? loss);
     wins = String(data.wins ?? wins);
-    elo = String(data.elo ?? elo);
   } else {
     console.log('rowa fetch err', rowaRes.reason);
   }
+  const ranked = spot.value; // rankOf never rejects
+  const rating = ranked ? `rating: ${ranked.rating} (#${ranked.rank})` : 'unranked';
 
   if (robloxRes.status === 'fulfilled') {
     const rdata = robloxRes.value;
@@ -36,7 +39,7 @@ module.exports = async (req, res, next) => {
   const truncate = (s, n = 200) => (s.length > n ? s.slice(0, n - 1) + '…' : s);
 
   const title = displayName;
-  const desc = truncate(`elo: ${elo} \nwins: ${wins} \nlost: ${loss}`, 200);
+  const desc = truncate(`${rating} \nwins: ${wins} \nlost: ${loss}`, 200);
 
   let userThumbnail = null
   try {

@@ -2,8 +2,8 @@ const { rbxApiKey, remember } = require('./rowautils.js');
 
 const roUNameIDcache = new Map(); // String(user id) -> roblox user
 
-// the open cloud key is shared with the datastore crawl in allPlrData, which already
-// spends most of the 1k/min. cap the fallback so a bad roproxy day cannot starve it.
+// the open cloud key is shared with the rowa board and its saves, and the 1k/min is per key.
+// cap the fallback so a bad roproxy day cannot starve them.
 // a budget per minute for every request together, so a few requests at once can't spend the whole quota
 const OC_FALLBACK_CAP = 200;
 let ocLeft = 0, ocResetAt = 0;

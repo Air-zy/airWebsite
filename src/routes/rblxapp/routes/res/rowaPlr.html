@@ -591,14 +591,15 @@
         const loss = +plrData.loss || 0
         const total = wins + loss;
         const winrate = total ? (wins / total * 100).toFixed(2) + '%' : '—';
-        const elo = plrData.elo ?? '—';
+        // the server adds board when they are ranked, the save itself has no rating number
+        const rating = plrData.board ? `${plrData.board.rating} (#${plrData.board.rank})` : 'unranked';
         const seed = plrData.seed ?? '—';
         const stat = (l, v, b) => `<div class="stat"><div class="label">${l}</div><div class="${b ? 'big' : 'value'}">${v}</div></div>`;
 
         let statInnerHTML = stat('WON', wins)
         + stat('LOST', loss)
         + stat('WINRATE', winrate)
-        + stat('ELO', esc(elo))
+        + stat('RATING', esc(rating))
         //+ stat('SEED', esc(seed));
 
         // Meta

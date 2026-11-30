@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1" />
 <title>ROWA 2 Leaderboard</title>
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<!-- Archivo Black for the wordmarks, podium and elo. anton is heavy but condensed, so at
+<!-- Archivo Black for the wordmarks, podium and rating. anton is heavy but condensed, so at
      3% opacity the narrow letters read thin. this one is heavy AND wide, far more ink.
      plain Archivo for the rest, same family so the body is a chosen face and not whatever the device has -->
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wght@400..700&family=Archivo+Black&display=swap">
@@ -122,7 +122,6 @@
   /* the tools sit on the texture like the hero and the chapters, a hairline above each instead of a box */
   .card { padding-top: 18px; border-top: 1px solid var(--border); }
   .col-span-2 { grid-column: span 2; }
-  .col-span-3 { grid-column: span 3; }
   
   h2 { margin: 0 0 4px 0; font-size: 21px; font-weight: 700; letter-spacing: -0.01em; color: var(--text); }
   .topbar { display: flex; justify-content: space-between; align-items: flex-start; margin-bottom: 12px; gap: 15px; flex-wrap: wrap; }
@@ -132,6 +131,7 @@
   
   .chartWrap { height: 400px; }
   .chartWrap.tall { height: 440px; }
+  .chartWrap.rating-chart { height: 180px; margin-top: 8px; }
   canvas { width: 100% !important; height: 100% !important; display: block; }
   
   .axis-controls { display: flex; gap: 20px; margin-top: 16px; }
@@ -196,21 +196,21 @@
   .close:hover { color: var(--text); }
   pre { white-space: pre-wrap; word-wrap: break-word; color: var(--text); font-size: 12px; }
 
-  /* Elo Slider & Combat Stats Styling */
+  /* rating slider and combat stats */
   .slider-container { margin-bottom: 20px; }
   input[type=range] { width: 100%; }
   input[type=checkbox] { accent-color: var(--accent); }
   /* drawn by hand, chrome rims its own track in grey on a dark page. no fill, it picks a spot
      rather than an amount. the prefixed rules cant share a selector, one bad one drops the lot */
-  #eloSlider { appearance: none; height: 24px; margin: 2px 0; background: none; cursor: pointer; }
-  #eloSlider:hover, #eloSlider:active { --halo: 0 0 0 6px rgba(232, 199, 113, 0.15); }
-  #eloSlider::-webkit-slider-runnable-track { height: 4px; border-radius: 2px; background: rgba(255, 255, 255, 0.08); }
-  #eloSlider::-moz-range-track { height: 4px; border-radius: 2px; background: rgba(255, 255, 255, 0.08); }
-  #eloSlider::-webkit-slider-thumb {
+  #ratingSlider { appearance: none; height: 24px; margin: 2px 0; background: none; cursor: pointer; }
+  #ratingSlider:hover, #ratingSlider:active { --halo: 0 0 0 6px rgba(232, 199, 113, 0.15); }
+  #ratingSlider::-webkit-slider-runnable-track { height: 4px; border-radius: 2px; background: rgba(255, 255, 255, 0.08); }
+  #ratingSlider::-moz-range-track { height: 4px; border-radius: 2px; background: rgba(255, 255, 255, 0.08); }
+  #ratingSlider::-webkit-slider-thumb {
     appearance: none; width: 16px; height: 16px; margin-top: -6px; border-radius: 50%;
     background: var(--gold); box-shadow: var(--halo, none); transition: box-shadow 0.15s;
   }
-  #eloSlider::-moz-range-thumb {
+  #ratingSlider::-moz-range-thumb {
     width: 16px; height: 16px; border: 0; border-radius: 50%;
     background: var(--gold); box-shadow: var(--halo, none); transition: box-shadow 0.15s;
   }
@@ -319,7 +319,7 @@
   .pod-1, .rank-1 { --metal: var(--gold); }
   .pod-2, .rank-2 { --metal: var(--silver); --tint: grayscale(1) brightness(1.35); }
   .pod-3, .rank-3 { --metal: var(--bronze); --tint: sepia(0.6) saturate(1.3) hue-rotate(-18deg) brightness(0.85); }
-  /* the shortest block still has to fit the numeral, elo and W-L, the rise clips anything past it */
+  /* the shortest block still has to fit the numeral, rating and W-L, the rise clips anything past it */
   .pod-1 { --h: clamp(124px, 12.5vw, 176px); order: 1; }
   .pod-2 { --h: clamp(104px, 10vw, 146px); order: 0; }
   .pod-3 { --h: clamp(88px, 8vw, 120px); order: 2; }
@@ -361,7 +361,7 @@
     background: radial-gradient(ellipse 50% 100% at 50% 0%, rgba(0, 0, 0, 0.5), transparent);
   }
   .pod-rank { font-family: var(--display); font-size: clamp(30px, 4.6vw, 58px); line-height: 1; color: var(--metal); }
-  .pod-elo { font-family: var(--display); font-size: clamp(14px, 1.7vw, 20px); color: var(--metal); margin-top: 2px; }
+  .pod-rating { font-family: var(--display); font-size: clamp(14px, 1.7vw, 20px); color: var(--metal); margin-top: 2px; }
   .pod-wl { font-size: 12px; color: var(--muted); margin-top: 2px; }
   .pod:hover .pod-name, .pod:focus-visible .pod-name { color: var(--metal); }
   .pod:focus-visible { outline: 1px dashed var(--metal); outline-offset: 4px; }
@@ -433,7 +433,10 @@
   }
   .pf-stat b { display: block; font-size: 18px; font-weight: 600; }
   .pf-stat span { font-size: 12px; color: var(--muted); }
-  .pf-stat.elo b { font-family: var(--display); font-weight: 400; font-size: 32px; line-height: 1; color: var(--metal); }
+  .pf-stat.rating b { font-family: var(--display); font-weight: 400; font-size: 32px; line-height: 1; color: var(--metal); }
+  /* a rating's give or take, quiet beside the number it qualifies */
+  .pm { color: var(--muted); font-family: Archivo, system-ui, sans-serif; font-weight: 400; font-size: 0.9em; margin-left: 4px; }
+  .pf-stat.rating .pm { font-size: 14px; }
 
   .feints { margin-top: 22px; font-size: 12px; }
   .feint-head { display: flex; justify-content: space-between; color: var(--muted); margin-bottom: 5px; }
@@ -516,7 +519,7 @@
   /* notes and subtitles stop where a line is still easy to follow */
   .chart-note, .topbar .small { max-width: 80ch; }
 
-  /* elo beeswarm, a dot per player. plain html buttons so a dot opens their profile */
+  /* rating beeswarm, a dot per player. plain html buttons so a dot opens their profile */
   .swarm { position: relative; margin: 34px 0 36px; border-bottom: 1px solid var(--border); }
   .sw-dot {
     position: absolute; transform: translate(-50%, -50%); padding: 0; font: inherit; cursor: pointer;
@@ -601,7 +604,7 @@
   /* tablet, three columns is too tight before it is too narrow */
   @media (max-width: 1150px) {
     .wrap { grid-template-columns: repeat(2, 1fr); }
-    .col-span-2, .col-span-3, .board { grid-column: span 2; }
+    .col-span-2, .board { grid-column: span 2; }
     /* nothing beside it to borrow a height from anymore */
     #lbWrap { flex: none; height: 520px; }
     .style-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
@@ -613,7 +616,7 @@
       grid-template-columns: 1fr;
       gap: 14px; margin: 10px auto; padding: 16px;
     }
-    .col-span-2, .col-span-3, .board { grid-column: span 1; }
+    .col-span-2, .board { grid-column: span 1; }
     .hero { padding-top: 10px; }
     .finder { width: 100%; }
     h2 { font-size: 19px; }
@@ -652,7 +655,7 @@
     .pf-side { position: static; padding-top: 10px; }
     .modal-head h2 { font-size: 21px; }
     .pf-stats { gap: 12px 22px; }
-    .pf-stat.elo b { font-size: 26px; }
+    .pf-stat.rating b { font-size: 26px; }
 
     /* the spots take the whole width, no room left either side for the wreath */
     .podium { --pod-w: 28vw; }
@@ -737,7 +740,7 @@
       <div class="hero-top">
         <div>
           <h1 class="wordmark">ROWA 2</h1>
-          <p class="hero-sub" id="heroSub">Ranked stats for every player, pulled straight from the game.</p>
+          <p class="hero-sub" id="heroSub">The ranked board, pulled straight from the game.</p>
         </div>
         <div class="finder">
           <div class="finder-rim">
@@ -755,9 +758,6 @@
           <h2>Leaderboard</h2>
           <div class="small">Click a player for their full profile</div>
         </div>
-        <label class="small" style="display: flex; align-items: center; gap: 6px; cursor: pointer; user-select: none;">
-          <input type="checkbox" id="minGamesToggle" checked> 10+ games only
-        </label>
       </div>
       <div id="lbWrap"><div class="small muted" style="padding: 10px;">Loading…</div></div>
     </div>
@@ -766,7 +766,7 @@
       <div class="topbar">
         <div>
           <h2>Compare any two stats</h2>
-          <div class="small">Each dot is a player, the top ten on the board in gold. The shaded quarter has the highest average elo.</div>
+          <div class="small">Each dot is a player, the top of the board in gold. The shaded quarter has the highest average rating.</div>
         </div>
       </div>
       <div class="chartWrap"><canvas id="chart1"></canvas></div>
@@ -784,13 +784,14 @@
     </div>
 
     <div class="card col-span-2">
-      <h2>How fights go at each elo</h2>
+      <h2>How fights go at each rating</h2>
       <div class="combat-flex">
         <div class="combat-main">
           <div class="slider-container">
-            <div class="small">Elo: <span id="eloVal" style="color: var(--accent); font-weight: bold;">1000</span></div>
-            <input type="range" id="eloSlider" min="700" max="1300" value="1000" step="10">
-            <div class="small">Averaged over the 16 players closest to that elo. Drag a bar to find players who fight like that.</div>
+            <div class="small">Rating: <span id="ratingVal" style="color: var(--accent); font-weight: bold;">1000</span></div>
+            <!-- the range comes off the board at load -->
+            <input type="range" id="ratingSlider" min="900" max="1400" value="1000" step="10">
+            <div class="small">Averaged over the <span id="nearN">3</span> players closest to that rating. Drag a bar to find players who fight like that.</div>
           </div>
           <div id="combatGrid" class="combat-grid"></div>
         </div>
@@ -812,7 +813,7 @@
 
     <!-- the stories below the tools, on the texture like the hero instead of in more cards -->
     <section class="chapter">
-      <h2>The elo spread</h2>
+      <h2>The rating spread</h2>
       <p class="finding" id="spreadFinding"></p>
       <div id="spreadChart" class="swarm"></div>
       <div class="small chart-note">Each dot is a player. Hover for the name, click for their profile.</div>
@@ -848,13 +849,6 @@
           <div id="netTop"></div>
         </div>
       </div>
-    </section>
-
-    <section class="chapter">
-      <h2>How it grew</h2>
-      <p class="finding" id="growthFinding"></p>
-      <div class="chartWrap"><canvas id="growthChart"></canvas></div>
-      <div id="growthTable"></div>
     </section>
 
     <section class="chapter" id="styles">
@@ -898,6 +892,12 @@
             <div id="modalSub" class="pf-sub"></div>
           </div>
           <div id="modalStats" class="pf-stats"></div>
+          <!-- out of #highlights for the same reason as the combat bars below, the chart lives across opens -->
+          <div id="ratingSection" class="hl-group" hidden>
+            <h3>Rating</h3>
+            <div class="small hl-lead" id="ratingNote"></div>
+            <div class="chartWrap rating-chart"><canvas id="ratingChart"></canvas></div>
+          </div>
           <div id="highlights"></div>
 
           <!-- kept out of #highlights on purpose. that div gets innerHTML replaced on every
@@ -952,22 +952,12 @@
   document.getElementById('closeModal').onclick = () => modal.close();
   modal.addEventListener('click', (e) => { if (e.target === modal) modal.close(); });
 
-  const minGamesToggle = document.getElementById('minGamesToggle');
-  let filterMinGames = minGamesToggle.checked;
-  minGamesToggle.addEventListener('change', () => {
-    filterMinGames = minGamesToggle.checked;
-    renderBoard();
-    renderSpread();
-    updateScatterChart();
-    updateAverageCombat(parseInt(document.getElementById('eloSlider').value));
-  });
-
   let charts = {};
+  // everyone on the ranked board in board order, so a player's rank is their index + 1
   let players = [];
-  // the ones with enough games to rank, sorted by elo like players
-  let ranked = [];
+  const byId = new Map();
   let currentXKey = '_calcWinrate';
-  let currentYKey = 'elo';
+  let currentYKey = 'rating';
   let targetProfile = [0, 0, 0, 0, 0, 0, 0, 0];
   let highlightQuadrant = null;
   const nowSecs = Math.floor(Date.now() / 1000);
@@ -1039,6 +1029,10 @@
 
   const sum = a => a.reduce((s, x) => s + x, 0);
   const mean = a => a.length ? sum(a) / a.length : 0;
+  // the chance the 400 curve gives a over b, the curve the game's rating solver fits
+  const expected = (a, b) => 1 / (1 + 10 ** ((b - a) / 400));
+  // where a new player's rating starts, and what the solver pulls it back toward
+  const START = 1000;
 
   // plrStats slots 0-7, the datastore names. 0-3 are hits on this player, 4-7 are their hits
   const statLabels = ['Parried', 'Blocked', 'Dodged', 'DamageTaken', 'ParriedBy', 'BlockedBy', 'DodgedBy', 'DamageDealt'];
@@ -1063,8 +1057,9 @@
   const STAT_COLORS = ['#dcab3c', '#5697e6', '#52c47d', '#de4f4f'];
 
   const METRIC_LABELS = {
-    elo: 'Elo', wins: 'Wins', loss: 'Losses',
+    rating: 'Rating', wins: 'Wins', loss: 'Losses',
     _calcWinrate: 'Win rate %',
+    _calcRatingError: 'Rating give or take',
     _calcTotalGames: 'Games played',
     _calcWeightedPing: 'Ping (ms)',
     _calcAccountAgeDays: 'Days since first game',
@@ -1077,8 +1072,9 @@
   [...DEF_LABELS, ...ATK_LABELS].forEach((l, i) => { METRIC_LABELS[`plrStats.${statLabels[i]}.Pct`] = l + ' %'; });
   const metricLabel = key => METRIC_LABELS[key] || key;
 
-  // emoteData is equipped emote ids, numbers but not stats
-  const SKIP_KEYS = new Set(['slots', 'meta', 'keybindData', 'followedIds', 'touchData', 'extra', 'flags', 'seed', 'version', 'emoteData']);
+  // emoteData is equipped emote ids, numbers but not stats. rating is the fight log, the number comes off
+  // the board, and elo is what a few saves still carry from before it
+  const SKIP_KEYS = new Set(['slots', 'meta', 'keybindData', 'followedIds', 'touchData', 'extra', 'flags', 'seed', 'version', 'emoteData', 'rating', 'elo']);
 
   function flattenObject(obj, prefix = '') {
     const result = {};
@@ -1099,7 +1095,7 @@
         if (typeof val[8] === 'number') result['plrStats.FeintedBasic'] = val[8];
         if (typeof val[9] === 'number') result['plrStats.FeintedAbility'] = val[9];
       } else if (typeof val === 'number' || (typeof val === 'string' && isFinite(parseNum(val)))) {
-        // elo can be a string like "1500", unparsed it drops off the axis list
+        // a number saved as a string like "1500" still makes the axis list
         result[newKey] = typeof val === 'number' ? val : parseNum(val);
       } else if (typeof val === 'object' && val !== null) {
         Object.assign(result, flattenObject(val, newKey));
@@ -1109,13 +1105,14 @@
   }
 
   const b64Bytes = b64 => Uint8Array.from(atob(b64), c => c.charCodeAt(0));
+  // a saved luau buffer's bytes: zbase64 when roblox compressed it on the way into the datastore, base64 raw
+  const bufBytes = buf => buf.zbase64 ? zstdDecompress(b64Bytes(buf.zbase64)) : b64Bytes(buf.base64);
 
+  // slots are json the game zstd compresses itself, inside the buffer
   function decodeBuffer(bufObj) {
-    if (!bufObj || typeof bufObj !== 'object') return null;
-    const b64 = bufObj.base64 || bufObj.zbase64;
-    if (!b64) return null;
+    if (!bufObj) return null;
     try {
-      const text = new TextDecoder().decode(zstdDecompress(b64Bytes(b64)));
+      const text = new TextDecoder().decode(zstdDecompress(bufBytes(bufObj)));
       try { return JSON.parse(text); } catch { return text; }
     } catch (err) {
       return `[Decode Error: ${err.message}]`;
@@ -1127,7 +1124,7 @@
   // lowest first, the way luau's buffer.readbits does
   function decodeBitSet(bufObj) {
     let b;
-    try { b = b64Bytes(bufObj.base64); } catch { return []; }
+    try { b = bufBytes(bufObj); } catch { return []; }
     if (b.length < 3) return [];
     const k = b[0] | b[1] << 8, L = b[2] & 63;
     const bit = i => (b[i >> 3] >> (i & 7)) & 1;
@@ -1144,10 +1141,57 @@
   }
   console.assert(decodeBitSet({ base64: 'CQACIf9SrRQ=' }).join() === '9,12,18,20,23,27,31,39,42', 'bitset decode broke');
 
-  // same bar as highlights, so the board position and "of N" in a profile agree
-  function getFilteredPlayers() {
-    return filterMinGames ? ranked : players;
+  // the save's rating field is the game's fight log (ReplicatedStorage/Modules/rating), little endian.
+  // 6 bytes of header: u8 version, i16 elo carried over, u8 its weight, u16 lifetime results. then records oldest first, at most 64 and at most
+  // 8 against any one opponent: f64 opponent id (0 anonymous), i16 their rating, u8 their fights,
+  // u32 unix time, u8 result in bit 7 and weight below, i8 team handicap / 4, and from version 2 on
+  // an i16 of their own rating going in. ratings are signed, they can go below 0
+  function decodeLog(bufObj) {
+    let b;
+    try { b = bufBytes(bufObj); } catch { return null; }
+    if (b.length < 6) return null;
+    const dv = new DataView(b.buffer, b.byteOffset, b.byteLength);
+    const size = b[0] >= 2 ? 19 : 17;
+    const fights = [];
+    for (let o = 6; o + size <= b.length; o += size) {
+      fights.push({
+        opp: String(dv.getFloat64(o, true)),
+        oppRating: dv.getInt16(o + 8, true),
+        oppFights: b[o + 10],
+        time: dv.getUint32(o + 11, true),
+        win: !!(b[o + 15] & 128),
+        weight: b[o + 15] & 127,
+        handicap: dv.getInt8(o + 16) * 4,
+        before: size === 19 ? dv.getInt16(o + 17, true) : null
+      });
+    }
+    return { version: b[0], carried: dv.getInt16(1, true), carriedWeight: b[3], results: dv.getUint16(4, true), fights };
   }
+  console.assert(JSON.stringify(decodeLog({ base64: 'AgAAAAEAAADAovA810EUBAVWAAdrwAD0/w==' }).fights) ===
+    '[{"opp":"1559478923","oppRating":1044,"oppFights":5,"time":1795620950,"win":true,"weight":64,"handicap":0,"before":-12}]', 'fight log decode broke');
+
+  // how sure the game is of a rating, one standard error. the solver fits the 400 curve to the log, each
+  // fight at its weight, the team handicap on their own side, and a fight against someone under 10 fights
+  // in counting for that share of one. on top sits a pull worth 2 drawn fights toward START, or toward the
+  // carried elo worth 2 + its weight, the extra fading out over the first 30 fights. none of that is
+  // written down anywhere: replaying the logs' stored ratings pinned it, and it gives the handover's own
+  // +-178 for a fresh 20-0. the error is 400 / ln 10 over the root of the information at the rating
+  function ratingError(log, rating) {
+    if (!log?.fights.length) return null;
+    let info = 0;
+    for (const f of log.fights) {
+      const e = expected(rating + f.handicap, f.oppRating);
+      info += f.weight / 127 * Math.min(1, f.oppFights / 10) * e * (1 - e);
+    }
+    const toward = log.carriedWeight ? log.carried : START;
+    const pull = 2 + log.carriedWeight * Math.max(0, 1 - log.fights.length / 30);
+    const e = expected(rating, toward);
+    info += pull * e * (1 - e);
+    return Math.round(400 / Math.LN10 / Math.sqrt(info));
+  }
+  // a fresh 20-0 against 1000s settles where 20 wins balance the 2 draws, a 21 / 22 chance a fight
+  console.assert(ratingError({ carried: 0, carriedWeight: 0, fights: Array(20).fill({ weight: 127, oppFights: 99, handicap: 0, oppRating: 1000 }) },
+    1000 - 400 * Math.log10(1 / 21)) === 178, 'rating error broke');
 
   function getBestScaleType(data) {
     const validNums = data.filter(v => typeof v === 'number' && isFinite(v) && v > 0);
@@ -1171,7 +1215,7 @@
   }
 
   function synthesizeMissingData() {
-    const features = ['elo', 'winrate', 'playtimeHrs'];
+    const features = ['rating', 'winrate', 'playtimeHrs'];
     const minMax = {};
     
     features.forEach(f => {
@@ -1187,7 +1231,7 @@
     const validVecs = players.filter(p => p.weightedPing > 0).map(p => ({ vec: getVec(p), ping: p.weightedPing }));
     if (!validVecs.length) return;
 
-    // median ping of the 5 players nearest on elo, win rate and hours
+    // median ping of the 5 players nearest on rating, win rate and hours
     for (const p of players) {
       if (p.weightedPing > 0) continue;
       const tVec = getVec(p);
@@ -1264,10 +1308,13 @@
     }));
   }
 
-  // one request for the whole page, the server batches upstream and caches
+  // one request for the whole page, the server batches upstream and caches. an id already asked about
+  // is not asked again, a profile opened mid-load or a deleted account would otherwise repeat it
+  const asked = new Set();
   async function loadNames(ids) {
-    const missing = [...new Set(ids)].filter(id => !nameMap[id]);
+    const missing = [...new Set(ids)].filter(id => !nameMap[id] && !asked.has(id));
     if (!missing.length) return false;
+    missing.forEach(id => asked.add(id));
 
     try {
       const res = await fetch('/api/roblox-users', {
@@ -1275,24 +1322,22 @@
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ ids: missing })
       });
-      if (!res.ok) return false;
+      if (!res.ok) throw new Error(res.status);
       Object.assign(nameMap, await res.json());
       return true;
     } catch (err) {
-      // names are a nicety, ids still render fine without them
+      // names are a nicety, ids still render fine without them. a failed ask can be tried again
       console.warn('name lookup failed', err);
+      missing.forEach(id => asked.delete(id));
       return false;
     }
   }
 
   // ---- player highlights ----
-  // metric, label, and whether a high value is the good end
-  // a 100% win rate off two games is not an award, it is a small sample
-  const MIN_RANKED_GAMES = 10;
-
-  // high: which end rank 1 sits at. top/bottom name each end so "1st" has a direction
+  // metric, label, and whether a high value is the good end. high: which end rank 1 sits at,
+  // top/bottom name each end so "1st" has a direction
   const RANKED = [
-    { key: 'elo',      label: 'elo',          high: true,  top: 'highest', bottom: 'lowest', get: p => p.elo },
+    { key: 'rating',   label: 'rating',       high: true,  top: 'highest', bottom: 'lowest', get: p => p.rating },
     // zero wins / zero win rate is not worth a line, it just reads as piling on
     { key: 'wins',     label: 'wins',         high: true,  top: 'most',    bottom: 'fewest', hideZero: true, get: p => p.wins },
     { key: 'winrate',  label: 'win rate',     high: true,  top: 'highest', bottom: 'lowest', hideZero: true, get: p => p.winrate, fmt: v => v.toFixed(1) + '%' },
@@ -1335,6 +1380,13 @@
   function hasCombatVolume(p) {
     return !!p.dmg && sum(p.dmg.slice(0, 4)) >= MIN_COMBAT_DMG && sum(p.dmg.slice(4)) >= MIN_COMBAT_DMG;
   }
+
+  // beside a rating wherever there is room, see ratingError
+  const pm = p => p.err ? `<span class="pm" title="give or take, how sure the game is of this rating">±${p.err}</span>` : '';
+
+  // a quarter of the board, capped at most. it is what "top ten" and "bottom three" shrink to while the board
+  // is too small for ten to mean anything, and how many players the combat slider averages
+  const quarter = (n, most) => Math.min(most, Math.ceil(n / 4));
 
   function ordinal(n) {
     const s = ['th', 'st', 'nd', 'rd'], v = n % 100;
@@ -1470,7 +1522,7 @@
   const playerTile = (p, extra = '', cls = 'sim') => `<button type="button" class="${cls}" data-pid="${p.id}">
       <span class="fig"><img alt="" data-body="${p.id}" hidden></span>
       <span class="sim-name" data-uid="${p.id}">${playerLabel(p.id)}</span>
-      <span class="muted">${p.elo} elo</span>
+      <span class="muted">${p.rating} rating</span>
       ${extra && `<span class="sim-delta">${extra}</span>`}
     </button>`;
 
@@ -1501,7 +1553,7 @@
   const isUnknownSeg = s => !s || /^unknown$/i.test(String(s).trim());
 
   function regionTable(p) {
-    const rd = p.raw?.meta?.regionsData || {};
+    const rd = p.raw.meta?.regionsData || {};
     const rows = Object.keys(rd)
       .filter(name => !isUnknownSeg(name))
       .map(name => ({ name, hrs: (rd[name].playTime || 0) / 3600, ping: rd[name].ping || 0 }))
@@ -1526,7 +1578,7 @@
       </div>`).join('')}</div>`;
   }
 
-  // elo ranked inside a slice of the pool. these are category awards rather than claims
+  // rating ranked inside a slice of the pool. these are category awards rather than claims
   // about the whole field, so the group size is always printed alongside.
   function segmentAwards(me, pool) {
     const out = [];
@@ -1547,16 +1599,16 @@
       if (seen.has(members)) return;
       seen.add(members);
 
-      const rank = group.filter(q => q.elo > me.elo).length + 1;
+      const rank = group.filter(q => q.rating > me.rating).length + 1;
       if (rank > 3) return;
 
-      const sharing = group.filter(q => q.elo === me.elo).length;
+      const sharing = group.filter(q => q.rating === me.rating).length;
       out.push({
-        label: `elo in ${seg}`, top: 'highest', bottom: null, high: true,
+        label: `rating in ${seg}`, top: 'highest', bottom: null, high: true,
         rank, total: group.length,
         sole: rank === 1 && sharing === 1,
         pct: rank / group.length, beatsAvg: false,
-        text: Math.round(me.elo).toLocaleString(), avgText: ''
+        text: me.rating.toLocaleString(), avgText: ''
       });
     };
 
@@ -1570,16 +1622,14 @@
   }
 
   function buildHighlights(p) {
-    // under the threshold you get no ranks, not a rank against a pool you are not in
-    const isRanked = ranked.includes(p);
-    const ranks = isRanked ? rankPlayer(p, ranked) : [];
+    const ranks = rankPlayer(p, players);
 
-    // top ten or top 10%, a percentage alone only reaches rank 4 on a small pool.
-    // outright wins lead, then shared firsts, then the rest
-    const best = ranks.filter(r => r.rank <= 10 || r.pct <= 0.1)
-      .concat(isRanked ? segmentAwards(p, ranked) : [])
+    // top ten or top 10%, a percentage alone only reaches rank 4 on a small pool. outright wins lead,
+    // then shared firsts, then the rest
+    const best = ranks.filter(r => r.rank <= quarter(r.total, 10) || r.pct <= 0.1)
+      .concat(segmentAwards(p, players))
       .sort((a, b) => (b.sole - a.sole) || a.rank - b.rank || a.pct - b.pct);
-    const worst = ranks.filter(r => r.bottom && !best.includes(r) && (r.rank > r.total - 3 || r.pct >= 0.9))
+    const worst = ranks.filter(r => r.bottom && !best.includes(r) && (r.rank > r.total - quarter(r.total, 3) || r.pct >= 0.9))
       .sort((a, b) => b.rank - a.rank);
     // 15 metrics means this bucket can get long, keep it to the strongest few
     const okay = ranks.filter(r => !best.includes(r) && !worst.includes(r) && r.beatsAvg)
@@ -1617,11 +1667,7 @@
       group('Not so much', worst.map(bottomRow)) +
       group('Better than average', okay.map(okayRow));
 
-    if (!html) {
-      html = isRanked
-        ? `<div class="hl-empty">Not enough data on this player to compare.</div>`
-        : `<div class="hl-empty">Needs ${MIN_RANKED_GAMES} games to be ranked, this one has ${p.wins + p.loss}.</div>`;
-    }
+    if (!html) html = `<div class="hl-empty">Not enough data on this player to compare.</div>`;
 
     html += regionTable(p);
 
@@ -1667,29 +1713,99 @@
     }
   }
 
-  // board position and the basics, so nobody has to dig through highlights for their elo
+  // board position and the basics, so nobody has to dig through highlights for their rating
   function renderProfileHead(p) {
-    // the ranked pool, not the toggle, so a profile reads the same either way
-    const games = p.wins + p.loss;
-    const rank = ranked.indexOf(p) + 1;
+    const rank = players.indexOf(p) + 1;
     const box = document.getElementById('modalBox');
-    const top = rank && rank <= 3;
+    const top = rank <= 3;
     box.classList.remove('rank-1', 'rank-2', 'rank-3');
     if (top) box.classList.add(`rank-${rank}`);
-    document.getElementById('modalFigure').parentElement.classList.toggle('laurel', !!top);
+    document.getElementById('modalFigure').parentElement.classList.toggle('laurel', top);
 
-    document.getElementById('modalSub').innerHTML = rank
-      ? `<b>${ordinal(rank)}</b> of ${ranked.length} ranked players`
-      : `Unranked, ${games} of ${MIN_RANKED_GAMES} games played`;
+    document.getElementById('modalSub').innerHTML = `<b>${ordinal(rank)}</b> of ${players.length} ranked players`;
 
     const stat = (v, label, cls = '') => `<div class="pf-stat ${cls}"><b>${v}</b><span>${label}</span></div>`;
     const guessedPing = p.synthesized.includes('weightedPing');
     document.getElementById('modalStats').innerHTML =
-      stat(p.elo, 'elo', 'elo') +
+      stat(p.rating + pm(p), 'rating', 'rating') +
       stat(`${p.wins}–${p.loss}`, 'wins–losses') +
       stat(p.winrate.toFixed(1) + '%', 'win rate') +
       stat(p.playtimeHrs.toFixed(1) + 'h', 'played') +
       (p.weightedPing ? stat(p.weightedPing + 'ms', guessedPing ? 'ping, estimated' : 'ping') : '');
+  }
+
+  // ---- rating history, off the fight log ----
+  // a death to three attackers is three records with one time and one rating going in, so one step
+  function ratingSteps(p) {
+    // a version 1 log has no ratings going in, the game fills them in on the player's next join
+    if (!(p.log?.version >= 2)) return [];
+    const steps = [];
+    for (const r of p.log.fights) {
+      const last = steps.at(-1);
+      if (last && last.time === r.time && last.before === r.before) last.vs.push(r);
+      else steps.push({ time: r.time, before: r.before, vs: [r] });
+    }
+    return steps;
+  }
+
+  const dayFmt = new Intl.DateTimeFormat(undefined, { day: 'numeric', month: 'short' });
+  const whenFmt = new Intl.DateTimeFormat(undefined, { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' });
+  const oppName = id => id === '0' ? 'someone anonymous' : playerLabel(id);
+
+  // the log holds the rating going into each fight, so the line steps through those and ends on the
+  // board's number, which is where the last fight left them
+  function renderRating(p) {
+    const section = document.getElementById('ratingSection');
+    const steps = ratingSteps(p);
+    section.hidden = steps.length < 2;
+    if (section.hidden) return;
+
+    const points = [...steps.map((s, i) => ({ x: i, y: s.before, s })), { x: steps.length, y: p.rating }];
+    const won = steps.filter(s => s.vs.some(r => r.win)).length;
+    const change = p.rating - steps[0].before;
+    // the game keeps 64 fights and 8 against any one opponent, so this is not every fight since then
+    document.getElementById('ratingNote').textContent =
+      `${change >= 0 ? 'Up' : 'Down'} ${Math.abs(change)} since ${dayFmt.format(steps[0].time * 1000)}, ` +
+      `with ${won} won and ${steps.length - won} lost of the ${steps.length} fights the game still keeps.`;
+
+    // opponents off the board have no name yet. the tooltip reads nameMap as it opens, so no redraw
+    loadNames(steps.flatMap(s => s.vs.map(r => r.opp)).filter(id => id !== '0'));
+
+    if (charts.rating) {
+      charts.rating.data.datasets[0].data = points;
+      charts.rating.update();
+      return;
+    }
+    const who = list => list.map(r => `${oppName(r.opp)} (${r.oppRating})`).join(', ');
+    charts.rating = new Chart(document.getElementById('ratingChart'), {
+      type: 'line',
+      data: { datasets: [{ data: points, borderColor: tok('--series-1'), backgroundColor: tok('--series-1') }] },
+      plugins: [crosshair],
+      options: {
+        responsive: true, maintainAspectRatio: false,
+        elements: { point: { radius: 0, hoverRadius: 4, hoverBorderWidth: 2, hoverBorderColor: tok('--bg') }, line: { borderWidth: 2, borderJoinStyle: 'round' } },
+        interaction: { mode: 'index', intersect: false },
+        plugins: {
+          legend: { display: false },
+          tooltip: {
+            displayColors: false,
+            callbacks: {
+              title: ([c]) => c.raw.s ? whenFmt.format(c.raw.s.time * 1000) : 'Now',
+              label: ({ raw: { s, y } }) => {
+                if (!s) return `${y}`;
+                const beat = s.vs.filter(r => r.win), lost = s.vs.filter(r => !r.win);
+                return [`${y} going in`, beat.length && `beat ${who(beat)}`, lost.length && `lost to ${who(lost)}`].filter(Boolean);
+              }
+            }
+          }
+        },
+        // fight order rather than time, a night of thirty fights would otherwise be one vertical smear
+        scales: {
+          x: { type: 'linear', display: false },
+          y: { grid: { color: 'rgba(255,255,255,0.03)' } }
+        }
+      }
+    });
   }
 
   let profilePlayer = null;
@@ -1700,6 +1816,7 @@
 
     modalTitle.textContent = playerLabel(p.id);
     renderProfileHead(p);
+    renderRating(p);
     document.getElementById('highlights').innerHTML = buildHighlights(p);
     renderCombat(p);
     renderStyleLine(p);
@@ -1707,9 +1824,9 @@
     loadFigure(p);
 
     const displayObj = {
-      id: p.id, elo: p.elo, wins: p.wins, loss: p.loss, clientInfo: p.clientInfo,
+      id: p.id, rating: p.rating, wins: p.wins, loss: p.loss, clientInfo: p.clientInfo,
       primaryRegion: p.primaryRegion, weightedPing: p.weightedPing,
-      decodedSlots: p.decodedSlots, decodedFlags: p.decodedFlags, raw: p.raw
+      decodedSlots: p.decodedSlots, decodedFlags: p.decodedFlags, fightLog: p.log, raw: p.raw
     };
     if (p.synthesized.length) displayObj._synthesized = p.synthesized;
     modalContent.textContent = JSON.stringify(displayObj, null, 2);
@@ -1752,16 +1869,14 @@
     }
   };
 
-  // players is already sorted by elo, so the filter keeps board order. the top three
-  // stand on the podium, the table picks up at 4th
+  // the top three stand on the podium, the table picks up at 4th
   function renderBoard() {
-    const board = getFilteredPlayers();
     lbWrap.innerHTML = `<table><thead><tr>
-        <th style="width:30px">#</th><th>player</th><th style="width:50px">elo</th><th style="width:56px">win</th><th class="muted" style="width:80px">W–L</th>
-      </tr></thead><tbody>${board.slice(3).map((p, i) => `<tr id="row-${p.id}" data-pid="${p.id}">
-        <td>${i + 4}</td><td class="pname"><button type="button" class="row-btn" data-uid="${p.id}">${playerLabel(p.id)}</button></td><td>${p.elo}</td><td>${p.winrate.toFixed(1)}%</td><td class="muted">${p.wins}–${p.loss}</td>
+        <th style="width:30px">#</th><th>player</th><th style="width:90px">rating</th><th style="width:56px">win</th><th class="muted" style="width:80px">W–L</th>
+      </tr></thead><tbody>${players.slice(3).map((p, i) => `<tr id="row-${p.id}" data-pid="${p.id}">
+        <td>${i + 4}</td><td class="pname"><button type="button" class="row-btn" data-uid="${p.id}">${playerLabel(p.id)}</button></td><td>${p.rating}${pm(p)}</td><td>${p.winrate.toFixed(1)}%</td><td class="muted">${p.wins}–${p.loss}</td>
       </tr>`).join('')}</tbody></table>`;
-    renderPodium(board.slice(0, 3));
+    renderPodium(players.slice(0, 3));
   }
 
   const CROWN = '<svg class="crown" viewBox="0 0 34 22" aria-hidden="true"><path fill="currentColor" d="M2 5l8 7 7-11 7 11 8-7-3 17H5z"/></svg>';
@@ -1769,11 +1884,6 @@
   // dom order is 1 2 3 for screen readers, css order puts 2 1 3 on screen
   function renderPodium(top) {
     const el = document.getElementById('podium');
-    const ids = top.map(p => p.id).join();
-    // the toggle usually leaves the top three alone, no point replaying the entrance
-    if (el.dataset.ids === ids) return;
-    el.dataset.ids = ids;
-
     // wreath first so the spots paint over it
     el.innerHTML = '<span class="laurel podium-laurel" aria-hidden="true"></span>' + top.map((p, i) => `<button type="button" class="pod pod-${i + 1}" data-pid="${p.id}">
         <span class="pod-top">
@@ -1783,7 +1893,7 @@
         </span>
         <span class="pod-block">
           <span class="pod-rank">${i + 1}</span>
-          <span class="pod-elo">${p.elo}</span>
+          <span class="pod-rating">${p.rating}</span>
           <span class="pod-wl">${p.wins}–${p.loss}</span>
         </span>
       </button>`).join('');
@@ -1792,19 +1902,18 @@
 
   async function load() {
     try {
-      const res = await fetch('/api/rowa/all');
+      // best first, { id, rating, value } with value the save, null when the server could not get it
+      const res = await fetch('/api/rowa/board');
       if (!res.ok) throw new Error('fetch failed ' + res.status);
       const list = await res.json();
 
-      for (const item of list) {
-        const id = (item.id ?? item.userid ?? item.userId ?? 'unknown').toString();
-        const v = item.value || {};
+      for (const { id, rating, value } of list) {
+        const v = value || {};
         const wins = parseNum(v.wins) || 0;
         const loss = parseNum(v.loss) || 0;
         const games = wins + loss;
         const winrate = games ? (wins / games) * 100 : 0;
-        const elo = parseNum(v.elo);
-        
+
         const meta = v.meta || {};
         const clientInfo = meta.clientInfo || 'Unknown, Unknown';
         const os = clientInfo.split(',')[0].trim();
@@ -1837,6 +1946,7 @@
         const hasValidCombatData = Array.isArray(v.plrStats) && v.plrStats.flat().some(x => x > 0);
 
         const flatData = flattenObject(v);
+        flatData.rating = rating;
         flatData._calcWinrate = winrate;
         flatData._calcTotalGames = games;
         if (weightedPing > 0) flatData._calcWeightedPing = weightedPing;
@@ -1854,20 +1964,22 @@
         if (meta.first) flatData._calcAccountAgeDays = daysAgo(meta.first);
         if (meta.last) flatData._calcDaysSinceLastSeen = daysAgo(meta.last);
 
-        if (!isFinite(elo)) continue;
+        const log = decodeLog(v.rating);
+        const err = ratingError(log, rating);
+        if (err) flatData._calcRatingError = err;
 
         players.push({
-          id, elo, winrate, wins, loss, clientInfo, os, primaryRegion, weightedPing, playtimeHrs, hasValidCombatData,
+          id, rating, winrate, wins, loss, clientInfo, os, primaryRegion, weightedPing, playtimeHrs, hasValidCombatData,
           dmg: Array.isArray(v.plrStats) ? combatDmg(v.plrStats) : null, feints,
           decodedSlots: decodeBuffer(v.slots),
           decodedFlags: decodeBitSet(v.flags),
+          log, err,
           flatData, raw: v, synthesized: []
         });
       }
 
+      for (const p of players) byId.set(p.id, p);
       synthesizeMissingData();
-      players.sort((a, b) => b.elo - a.elo);
-      ranked = players.filter(p => p.wins + p.loss >= MIN_RANKED_GAMES);
 
       const synthUsers = players.filter(p => p.synthesized.length > 0);
       if (synthUsers.length > 0) {
@@ -1883,18 +1995,6 @@
       const sortedKeys = Object.keys(counts).filter(k => counts[k] >= minRequired)
         .sort((a, b) => metricLabel(a).localeCompare(metricLabel(b)));
 
-      // defaults may not exist in the data, fall back so no axis is left empty
-      const pick = (want, fallbacks) =>
-        sortedKeys.includes(want) ? want : (fallbacks.find(k => sortedKeys.includes(k)) || sortedKeys[0]);
-      if (sortedKeys.length) {
-        currentXKey = pick(currentXKey, ['_calcWinrate', '_calcTotalGames']);
-        currentYKey = pick(currentYKey, ['elo', '_calcTotalGames']);
-        if (currentYKey === currentXKey) {
-          const other = sortedKeys.find(k => k !== currentXKey);
-          if (other) currentYKey = other;
-        }
-      }
-
       for (const axis of ['x', 'y']) {
         const list = document.getElementById(`${axis}AxisList`);
         for (const key of sortedKeys) {
@@ -1907,7 +2007,7 @@
             list.querySelectorAll('.metric-item').forEach(el => el.classList.remove('active'));
             item.classList.add('active');
 
-            const pData = getFilteredPlayers().map(p => p.flatData[key]);
+            const pData = players.map(p => p.flatData[key]);
             document.getElementById(`${axis}LogToggle`).checked = getBestScaleType(pData) === 'logarithmic';
             updateScatterChart();
           };
@@ -1917,7 +2017,7 @@
 
       const c1ctx = document.getElementById('chart1').getContext('2d');
 
-      // the top ten in gold over everyone else. it was coloured by region, eight greys nobody could tell apart.
+      // the top of the board in gold over everyone else. it was coloured by region, eight greys nobody could tell apart.
       // order puts the gold dots on top
       const scatterSet = (label, color, order) => ({
         label, data: [], order, backgroundColor: tok(color),
@@ -1926,7 +2026,7 @@
 
       charts.c1 = new Chart(c1ctx, {
         type: 'scatter',
-        data: { datasets: [scatterSet('Top ten', '--gold', 0), scatterSet('Everyone else', '--context', 1)] },
+        data: { datasets: [scatterSet(`Top ${quarter(players.length, 10)}`, '--gold', 0), scatterSet('Everyone else', '--context', 1)] },
         plugins: [quadrantPlugin],
         options: {
           responsive: true, maintainAspectRatio: false,
@@ -1943,7 +2043,7 @@
                 row.classList.add('highlight');
               } else {
                 // podium players have no row, straight to their profile instead
-                const p = players.find(x => x.id === dataPoint.id);
+                const p = byId.get(dataPoint.id);
                 if (p) openPlayerModal(p);
               }
             }
@@ -1983,15 +2083,14 @@
       document.querySelector('.wrap').classList.add('ready');
       renderBoard();
       document.getElementById('heroSub').textContent =
-        `Every ROWA 2 player ranked by elo, ${players.length} so far, pulled straight from the game.`;
+        `The ROWA 2 ranked board, ${players.length} players so far, pulled straight from the game.`;
       renderWhoPlays();
       renderSpread();
       renderStyles();
       renderMeta();
-      vsPair = ranked.slice(0, 2);
+      vsPair = players.slice(0, 2);
       renderVersus();
       renderNetwork();
-      renderGrowth();
 
       // rows are already on screen, names swap in when they land
       namesReady = loadNames(players.map(p => p.id)).then(filled => {
@@ -2004,7 +2103,8 @@
         if (finderInput.value) renderFinder(finderInput.value);
       });
 
-      updateAverageCombat(parseInt(document.getElementById('eloSlider').value));
+      setRatingRange();
+      updateAverageCombat(parseInt(ratingSlider.value));
 
     } catch (err) {
       lbWrap.innerHTML = `<div class="small muted" style="padding: 10px;">Couldn't load the player data (${err.message}). Refresh to try again.</div>`;
@@ -2036,15 +2136,15 @@
     document.getElementById('countryBars').innerHTML = bars(other ? [...countries.slice(0, 7), ['Other', other]] : countries);
   }
 
-  // ---- elo spread, a beeswarm: one dot per player, each as close to the middle line as it fits ----
-  // the leaderboard is its table. returns the elo to px scale, nothing when there is nothing to draw
-  function eloSwarm(el, pool) {
+  // ---- rating spread, a beeswarm: one dot per player, each as close to the middle line as it fits ----
+  // the leaderboard is its table. returns the rating to px scale, nothing when there is nothing to draw
+  function ratingSwarm(el) {
     const w = el.clientWidth;
     el.innerHTML = '';
-    if (!w || pool.length < 2) return;
-    const asc = [...pool].sort((a, b) => a.elo - b.elo);
-    const lo = Math.floor(asc[0].elo / 100) * 100;
-    const hi = Math.ceil((asc.at(-1).elo + 1) / 100) * 100;
+    if (!w || players.length < 2) return;
+    const asc = [...players].reverse();
+    const lo = Math.floor(asc[0].rating / 100) * 100;
+    const hi = Math.ceil((asc.at(-1).rating + 1) / 100) * 100;
     const at = e => (e - lo) / (hi - lo) * w;
 
     // the biggest dot that keeps the swarm under 300px
@@ -2053,7 +2153,7 @@
       dots = [];
       top = bottom = 0;
       for (const p of asc) {
-        const x = at(p.elo);
+        const x = at(p.rating);
         const near = dots.filter(q => Math.abs(q.x - x) < d);
         const clear = y => near.every(q => (q.x - x) ** 2 + (q.y - y) ** 2 >= d * d - 0.01);
         // every spot touching a neighbour, nearest the middle first
@@ -2072,7 +2172,7 @@
     for (const { p, x, y } of dots) {
       const cls = (metal.get(p) || '') + (x < 90 ? ' tip-l' : x > w - 90 ? ' tip-r' : '');
       // out of the tab order, 150 stops would bury the page. the leaderboard has every player by keyboard
-      html += `<button type="button" tabindex="-1" class="sw-dot${cls}" data-pid="${p.id}" data-tip="${playerLabel(p.id)}, ${p.elo} elo"
+      html += `<button type="button" tabindex="-1" class="sw-dot${cls}" data-pid="${p.id}" data-tip="${playerLabel(p.id)}, ${p.rating}${p.err ? ` ±${p.err}` : ''}"
         style="left:${x}px;top:${y - top + d / 2}px;width:${d}px;height:${d}px"></button>`;
     }
     el.style.height = `${bottom - top + d}px`;
@@ -2081,22 +2181,19 @@
   }
 
   function renderSpread() {
-    const board = getFilteredPlayers();
-    // no games yet means still on the 800 everyone starts at, which says nothing about them
-    const pool = board.filter(p => p.wins + p.loss > 0);
     const el = document.getElementById('spreadChart');
     spreadW = el.clientWidth;
-    const at = eloSwarm(el, pool);
+    const at = ratingSwarm(el);
     if (!at) return;
-    const asc = pool.map(p => p.elo).sort((a, b) => a - b);
+    const asc = players.map(p => p.rating).reverse();
     const q = f => asc[Math.floor(f * (asc.length - 1))];
     const med = Math.round(median(asc));
     el.insertAdjacentHTML('afterbegin', `<span class="sw-mark" style="left:${at(med)}px"><span>median ${med}</span></span>`);
 
-    const left = board.length - pool.length;
+    // players carried over from the old elo start at that instead, so 1000 is only the new ones
     document.getElementById('spreadFinding').innerHTML =
-      `Half the players on the board sit between <b>${q(0.25)}</b> and <b>${q(0.75)}</b> elo. Everyone starts at 800, and it takes <b>${asc.at(-Math.min(10, asc.length))}</b> to make the top ten.` +
-      (left ? ` The ${left} who have not played a game yet are left off.` : '');
+      `Half the ranked players sit between <b>${q(0.25)}</b> and <b>${q(0.75)}</b>. New players start at ${START}` +
+      (asc.length > 10 ? `, and it takes <b>${asc.at(-10)}</b> to make the top ten.` : '.');
   }
   // the swarm packs to its width, so a resize lays it out again. the width it last laid out
   // at is skipped, its own height change would otherwise loop back in here
@@ -2158,7 +2255,7 @@
   }
 
   function buildStyles() {
-    const pool = ranked.filter(styleVec);
+    const pool = players.filter(styleVec);
     const top = pool.slice(0, STYLE_TOP);
     if (top.length < STYLE_TOP) return null;
 
@@ -2193,7 +2290,7 @@
         traits: `${STYLE_WORDS[root.i][s]}, ${STYLE_WORDS[kid.i][hi]}`,
         rule: cap(`${trait(root.i, s, root.at)}, ${trait(kid.i, hi, kid.at)}`),
         top: top.filter(p => groupOf(p) === g),
-        members: ranked.filter(p => groupOf(p) === g)
+        members: players.filter(p => groupOf(p) === g)
       };
     });
     return { root, kids, groupOf, groups };
@@ -2221,7 +2318,7 @@
         <div class="cbar-title">On defence</div><div class="cbar" data-g="${gi}"></div>
         <div class="cbar-title">On attack</div><div class="cbar" data-g="${gi}" data-atk></div>
         <div class="sim-grid">${faces.map(p => playerTile(p)).join('')}</div>
-        ${rest.slice(0, 4).map(p => playerRow(p, `${p.elo} elo`)).join('')}
+        ${rest.slice(0, 4).map(p => playerRow(p, `${p.rating} rating`)).join('')}
         ${rest.length > 4 ? `<div class="small chart-note">and ${rest.length - 4} more ranked players</div>` : ''}
       </div>`;
     }).join('');
@@ -2248,7 +2345,7 @@
   // win says which way is better, a row without one is style rather than skill
   const pct = v => v.toFixed(1) + '%';
   const combat = key => p => p.hasValidCombatData ? p.flatData[`plrStats.${key}.Pct`] : null;
-  // elo is under the avatars and in the odds, how much they play says nothing about a fight
+  // rating is under the avatars and in the odds, how much they play says nothing about a fight
   const VS_ROWS = [
     { label: 'win rate', get: p => p.winrate, fmt: pct, win: 1 },
     { label: 'ping', get: p => p.weightedPing || null, fmt: v => v + 'ms' },
@@ -2261,6 +2358,17 @@
   ];
   let vsPair = [];
   const vsInputs = ['vsA', 'vsB'].map(id => document.getElementById(id));
+
+  // their fights against each other, off both logs. a kill sits in the winner's log as a win and in
+  // the loser's as a loss at the same second, so a fight is one time and one winner, from a's side.
+  // either log can still hold one the other dropped
+  function headToHead(a, b) {
+    const fights = new Map();
+    for (const r of a.log?.fights || []) if (r.opp === b.id) fights.set(`${r.time}:${r.win}`, r.win);
+    for (const r of b.log?.fights || []) if (r.opp === a.id) fights.set(`${r.time}:${!r.win}`, !r.win);
+    const aWon = [...fights.values()].filter(Boolean).length;
+    return [aWon, fights.size - aWon];
+  }
 
   function renderVersus() {
     if (vsPair.length < 2) return;
@@ -2279,7 +2387,7 @@
         if (best >= 0) score[best]++;
       }
       // a bar is where they sit between the lowest and highest ranked player, so close calls still read
-      const field = [...ranked.map(r.get), ...v].filter(x => x != null);
+      const field = players.map(r.get).filter(x => x != null);
       const lo = Math.min(...field), span = Math.max(...field) - lo || 1;
       const val = i => `<span class="${best === i ? 'win' : ''}">${v[i] == null ? 'n/a' : r.fmt(v[i])}</span>`;
       const bar = i => `<span class="vs-bar ${i ? 'b' : 'a'}"><span style="width:${v[i] == null ? 0 : Math.max(2, (v[i] - lo) / span * 100)}%"></span></span>`;
@@ -2287,15 +2395,16 @@
     }).join('');
 
     const side = (p, cls) => playerTile(p, styleOf(p)?.title, `vs-side ${cls}`);
-    // the chance elo itself expects: 400 points apart is 10 to 1
-    const chance = 1 / (1 + 10 ** ((b.elo - a.elo) / 400));
+    // the curve the game's rating solver fits: 400 points apart is 10 to 1. teams add up differently
+    // (rating.sideRating), so this is a 1v1
+    const chance = expected(a.rating, b.rating);
     const odds = [chance, 1 - chance].map(c => Math.round(c * 100));
     const oddsHtml = `<div class="vs-odds">
         <span class="vs-pct">${odds[0]}%</span>
         <span class="vs-split"><span class="a" style="flex:${chance}"></span><span class="b" style="flex:${1 - chance}"></span></span>
         <span class="vs-pct">${odds[1]}%</span>
       </div>
-      <div class="small vs-odds-note">Chance to win a fight, from the gap in elo</div>`;
+      <div class="small vs-odds-note">Chance to win a 1v1, from the gap in rating</div>`;
 
     const body = document.getElementById('vsBody');
     body.innerHTML = side(a, 'a') + `<div class="vs-rows">${oddsHtml}${rows}</div>` + side(b, 'b');
@@ -2304,8 +2413,14 @@
     const fav = chance >= 0.5 ? 0 : 1;
     const name = p => `<b data-uid="${p.id}">${playerLabel(p.id)}</b>`;
     const lead = score[0] === score[1] ? null : vsPair[+(score[1] > score[0])];
+    // the game keeps 8 results against any one opponent, so these are recent ones and not their whole history
+    const h2h = headToHead(a, b), met = h2h[0] + h2h[1], top = +(h2h[1] > h2h[0]);
+    const kept = met === 1 ? `${name(vsPair[top])} won the one fight between them the game still keeps.`
+      : h2h[0] === h2h[1] ? `They split the ${met} fights between them the game still keeps.`
+      : `${name(vsPair[top])} won ${h2h[top]} of the ${met} fights between them the game still keeps.`;
     document.getElementById('vsFinding').innerHTML =
-      (odds[0] === odds[1] ? 'A coin flip going by elo.' : `${name(vsPair[fav])} wins ${odds[fav]}% of the time going by elo.`) +
+      (odds[0] === odds[1] ? 'A coin flip going by rating.' : `${name(vsPair[fav])} wins ${odds[fav]}% of the time going by rating.`) +
+      (met ? ` ${kept}` : '') +
       (lead ? ` ${name(lead)} is ahead on ${Math.max(...score)} of the ${counted} fight stats below.` : ` The fight stats below split ${score[0]} each.`);
   }
 
@@ -2380,11 +2495,11 @@
   }
 
   // ---- favorites, what a player runs more than everyone else does ----
-  // share of their characters with each item, each counted by the elo it climbed from the 800
-  // every character starts on, so the builds they actually win with lead
+  // share of their characters with each item, each counted by its wins over its losses, so the builds
+  // they actually win with lead
   function loadoutShares(p, kind) {
     const built = (Array.isArray(p.decodedSlots) ? p.decodedSlots : [])
-      .map(s => ({ items: LOADOUTS[kind].items(s), w: Math.max(0, (s.elo || 800) - 800) + 1, games: (s.wins || 0) + (s.loss || 0) }))
+      .map(s => ({ items: LOADOUTS[kind].items(s), w: Math.max(0, (s.wins || 0) - (s.loss || 0)) + 1, games: (s.wins || 0) + (s.loss || 0) }))
       .filter(c => c.items.length);
     const total = sum(built.map(c => c.w)), out = new Map();
     for (const c of built) {
@@ -2494,7 +2609,7 @@
       // games with it, so one character tried three times does not top someone with hundreds
       const lean = f => f.share * Math.sqrt(f.games + 1);
       const users = [...a.users].map(p => ({ p, f: loadoutShares(p, kind).get(a.name) }))
-        .sort((x, y) => lean(y.f) - lean(x.f) || y.p.elo - x.p.elo);
+        .sort((x, y) => lean(y.f) - lean(x.f) || y.p.rating - x.p.rating);
       const el = document.getElementById('metaPick');
       el.innerHTML = `<h3>${a.name}</h3>
         ${a.desc ? `<p>${a.desc}</p>` : ''}
@@ -2558,7 +2673,6 @@
   function renderNetwork() {
     const canvas = document.getElementById('netCanvas');
     const tip = document.getElementById('netTip');
-    const byId = new Map(players.map(p => [p.id, p]));
     const nodes = new Map();
     const node = p => nodes.get(p.id) || nodes.set(p.id, { p, x: 0, y: 0, vx: 0, vy: 0, inn: 0, out: 0, nb: new Set() }).get(p.id);
     const links = [];
@@ -2733,7 +2847,7 @@
       }
       tip.hidden = !n;
       if (!n) return;
-      tip.innerHTML = `<b>${playerLabel(n.p.id)}</b>${n.p.elo} elo, followed by ${n.inn}, follows ${n.out}`;
+      tip.innerHTML = `<b>${playerLabel(n.p.id)}</b>${n.p.rating} rating, followed by ${n.inn}, follows ${n.out}`;
       tip.style.left = sx(n) + 'px';
       tip.style.top = sy(n) + 'px';
       tip.style.transform = sx(n) > canvas.clientWidth / 2 ? 'translate(calc(-100% - 14px), 14px)' : 'translate(14px, 14px)';
@@ -2760,111 +2874,35 @@
     canvas.addEventListener('lostpointercapture', () => { drag = null; });
   }
 
-  // ---- growth over time, from everyone's first and last game ----
-  function renderGrowth() {
-    // no last means they never played once last seen tracking began, so first is the best guess
-    const spans = players.map(p => p.raw.meta || {}).filter(m => m.first)
-      .map(m => [Math.floor(m.first / DAY), Math.floor((m.last || m.first) / DAY)]);
-    if (!spans.length) return;
-    const start = Math.min(...spans.map(s => s[0])), end = Math.floor(nowSecs / DAY);
-    const dayDate = d => new Date(d * DAY * 1000);
-    const toDay = date => Math.floor(date / 1000 / DAY);
-
-    const joined = [], active = [];
-    for (let d = start; d <= end; d++) {
-      joined.push({ x: d, y: spans.filter(([f]) => f <= d).length });
-      // active means their first to last game overlaps the 30 days before
-      active.push({ x: d, y: spans.filter(([f, l]) => f <= d && l >= d - 30).length });
-    }
-
-    const monthFmt = new Intl.DateTimeFormat(undefined, { month: 'short', year: '2-digit' });
-    const longFmt = new Intl.DateTimeFormat(undefined, { month: 'long', year: 'numeric' });
-    const dayFmt = new Intl.DateTimeFormat(undefined, { day: 'numeric', month: 'short', year: 'numeric' });
-    const months = [];
-    for (let t = dayDate(start); toDay(t) <= end; t = new Date(t.getFullYear(), t.getMonth() + 1, 1)) {
-      months.push(toDay(new Date(t.getFullYear(), t.getMonth(), 1)));
-    }
-
-    const perMonth = months.map((m, i) => {
-      const last = Math.min(end, (months[i + 1] ?? Infinity) - 1);
-      return { m, n: spans.filter(([f]) => f >= m && f <= last).length, total: joined[last - start].y, active: active[last - start].y };
-    });
-    const busiest = perMonth.reduce((a, b) => b.n > a.n ? b : a);
-
-    document.getElementById('growthFinding').innerHTML =
-      `<b>${spans.length}</b> players have shown up since ${longFmt.format(dayDate(start))}, and <b>${active.at(-1).y}</b> of them played in the last 30 days. ${longFmt.format(dayDate(busiest.m))} was the busiest month, with ${busiest.n} new players.`;
-    document.getElementById('growthTable').innerHTML = tableView(['month', 'new players', 'total by the end', 'active at the end'],
-      perMonth.map(r => [longFmt.format(dayDate(r.m)), r.n, r.total, r.active]));
-
-    const series = (label, data, color, tag) => ({
-      label, data, borderColor: color, backgroundColor: color, pointLabels: { [data.length - 1]: tag }
-    });
-    charts.growth = new Chart(document.getElementById('growthChart'), {
-      type: 'line',
-      data: { datasets: [series('Joined so far', joined, tok('--series-1'), 'joined'), series('Active in the last 30 days', active, tok('--series-2'), 'active')] },
-      plugins: [pointLabels, crosshair],
-      options: {
-        // built at load, off screen, so an entrance would play to nobody
-        responsive: true, maintainAspectRatio: false, animation: false,
-        // room past the last point for the end labels
-        layout: { padding: { right: 56 } },
-        elements: { point: { radius: 0, hoverRadius: 4, hoverBorderWidth: 2, hoverBorderColor: tok('--bg') }, line: { borderWidth: 2, borderCapStyle: 'round', borderJoinStyle: 'round' } },
-        interaction: { mode: 'index', intersect: false },
-        plugins: {
-          legend: { position: 'bottom', labels: { usePointStyle: true, pointStyle: 'line', padding: 16 } },
-          tooltip: {
-            usePointStyle: true,
-            callbacks: {
-              title: items => dayFmt.format(dayDate(items[0].raw.x)),
-              label: c => ` ${c.raw.y} ${c.dataset.label.toLowerCase()}`,
-              labelPointStyle: () => ({ pointStyle: 'line', rotation: 0 })
-            }
-          }
-        },
-        scales: {
-          x: {
-            type: 'linear', min: start, max: end, grid: { display: false },
-            afterBuildTicks: axis => { axis.ticks = months.filter(m => m >= start).map(value => ({ value })); },
-            ticks: { callback: v => monthFmt.format(dayDate(v)), maxRotation: 0, autoSkipPadding: 12 }
-          },
-          y: { beginAtZero: true, grid: { color: 'rgba(255,255,255,0.03)' } }
-        }
-      }
-    });
-  }
-
   function updateScatterChart() {
-    if (!charts.c1) return;
-    const filteredPlayers = getFilteredPlayers();
-    
     const usesPlrStats = currentXKey.startsWith('plrStats.') || currentYKey.startsWith('plrStats.');
-    
+
     const validPoints = [];
-    const topTen = new Set(filteredPlayers.slice(0, 10));
+    const gold = quarter(players.length, 10);
     const points = list => list
       .map(p => {
         if (usesPlrStats && !p.hasValidCombatData) return null;
 
         const x = p.flatData[currentXKey];
         const y = p.flatData[currentYKey];
-        if (typeof x === 'number' && typeof y === 'number' && isFinite(x) && isFinite(y)) {
-          validPoints.push({ x, y, elo: p.elo });
+        if (Number.isFinite(x) && Number.isFinite(y)) {
+          validPoints.push({ x, y, rating: p.rating });
           return { x, y, id: p.id, region: p.primaryRegion, ping: p.weightedPing, xKey: currentXKey, yKey: currentYKey };
         }
         return null;
       })
       .filter(p => p !== null);
 
-    charts.c1.data.datasets[0].data = points(filteredPlayers.filter(p => topTen.has(p)));
-    charts.c1.data.datasets[1].data = points(filteredPlayers.filter(p => !topTen.has(p)));
+    charts.c1.data.datasets[0].data = points(players.slice(0, gold));
+    charts.c1.data.datasets[1].data = points(players.slice(gold));
 
     if (validPoints.length > 4) {
       const medX = median(validPoints.map(p => p.x));
       const medY = median(validPoints.map(p => p.y));
       
-      // elos per quarter, keyed T or B then L or R, and the one with the best average wins
+      // ratings per quarter, keyed T or B then L or R, and the one with the best average wins
       const quads = {};
-      for (const p of validPoints) (quads[(p.y >= medY ? 'T' : 'B') + (p.x >= medX ? 'R' : 'L')] ??= []).push(p.elo);
+      for (const p of validPoints) (quads[(p.y >= medY ? 'T' : 'B') + (p.x >= medX ? 'R' : 'L')] ??= []).push(p.rating);
       const target = Object.keys(quads).sort((a, b) => mean(quads[b]) - mean(quads[a]))[0];
       highlightQuadrant = { medX, medY, target };
     } else {
@@ -2879,14 +2917,28 @@
     charts.c1.update();
   }
 
-  const eloSlider = document.getElementById('eloSlider');
-  const eloVal = document.getElementById('eloVal');
+  const ratingSlider = document.getElementById('ratingSlider');
+  const ratingVal = document.getElementById('ratingVal');
   const combatGrid = document.getElementById('combatGrid');
 
-  eloSlider.addEventListener('input', () => {
-    eloVal.textContent = eloSlider.value;
-    updateAverageCombat(parseInt(eloSlider.value));
+  ratingSlider.addEventListener('input', () => {
+    ratingVal.textContent = ratingSlider.value;
+    updateAverageCombat(parseInt(ratingSlider.value));
   });
+
+  // how many players each point on the slider averages, 3 to 16. sixteen of a small board is all of it,
+  // and the slider would show the same fights everywhere
+  const nearCount = () => Math.max(3, quarter(players.length, 16));
+
+  // the slider spans the board in tens and starts on its median
+  function setRatingRange() {
+    if (!players.length) return;
+    ratingSlider.min = Math.floor(players.at(-1).rating / 10) * 10;
+    ratingSlider.max = Math.ceil(players[0].rating / 10) * 10;
+    ratingSlider.value = Math.round(median(players.map(p => p.rating)) / 10) * 10;
+    ratingVal.textContent = ratingSlider.value;
+    document.getElementById('nearN').textContent = nearCount();
+  }
 
   const combatItem = (label, dmg, pct, color, idx) => `<div class="combat-item">
       <div class="k">${label}</div>
@@ -2900,14 +2952,14 @@
       </div>
     </div>`;
 
-  function updateAverageCombat(targetElo) {
-    const top = getFilteredPlayers().filter(p => p.hasValidCombatData)
-      .sort((a, b) => Math.abs(a.elo - targetElo) - Math.abs(b.elo - targetElo))
-      .slice(0, 16);
+  function updateAverageCombat(target) {
+    const top = players.filter(p => p.hasValidCombatData)
+      .sort((a, b) => Math.abs(a.rating - target) - Math.abs(b.rating - target))
+      .slice(0, nearCount());
     if (!top.length) return;
 
-    // closer elo weighs more
-    const weight = p => 1 / (Math.abs(p.elo - targetElo) + 1);
+    // closer rating weighs more
+    const weight = p => 1 / (Math.abs(p.rating - target) + 1);
     const totalWeight = sum(top.map(weight));
     const avgs = statLabels.map((_, i) => sum(top.map(p => weight(p) * p.dmg[i])) / totalWeight);
     const totals = [sum(avgs.slice(0, 4)), sum(avgs.slice(4))];
@@ -2925,7 +2977,7 @@
   }
 
   function updateCombatSidePanel() {
-    const top10 = getFilteredPlayers().filter(p => p.hasValidCombatData)
+    const top10 = players.filter(p => p.hasValidCombatData)
       .map(p => ({ p, d: maxDelta(combatVec(p), targetProfile) }))
       .sort((a, b) => a.d - b.d)
       .slice(0, 10);
@@ -2958,9 +3010,9 @@
     finderResults.innerHTML = hits.length
       ? hits.map(p => `<button type="button" class="finder-hit" data-pid="${p.id}">
           <span>${playerLabel(p.id)}</span>
-          <span class="muted">${p.elo} elo</span>
+          <span class="muted">${p.rating} rating</span>
         </button>`).join('')
-      : `<div class="hl-empty" style="padding:10px 0">Nobody here matches that. You might not be in this dataset.</div>`;
+      : `<div class="hl-empty" style="padding:10px 0">Nobody on the board matches that. You get listed after enough rated fights, and your spot updates when you leave a server.</div>`;
   }
 
   finderInput.addEventListener('input', () => renderFinder(finderInput.value));
@@ -2973,7 +3025,7 @@
   document.addEventListener('click', (e) => {
     if (!e.target.closest('.finder')) finderResults.hidden = true;
     const el = e.target.closest('[data-pid]');
-    const p = el && players.find(x => x.id === el.dataset.pid);
+    const p = el && byId.get(el.dataset.pid);
     if (!p) return;
     finderResults.hidden = true;
     openPlayerModal(p);
@@ -2992,7 +3044,7 @@
 
   const params = new URLSearchParams(location.search);
   // /rowa2?id=123 opens straight to that profile, so a link can be shared
-  const linked = players.find(x => x.id === params.get('id'));
+  const linked = byId.get(params.get('id'));
 
   if (linked) {
     await namesReady;           // otherwise the title says the raw id for a moment
@@ -3000,7 +3052,7 @@
   }
 
   // /rowa2?vs=123,456 opens with those two side by side
-  const wantVs = (params.get('vs') || '').split(',').map(id => players.find(p => p.id === id)).filter(Boolean);
+  const wantVs = (params.get('vs') || '').split(',').map(id => byId.get(id)).filter(Boolean);
   if (wantVs.length === 2 && wantVs[0] !== wantVs[1]) {
     vsPair = wantVs;
     renderVersus();
