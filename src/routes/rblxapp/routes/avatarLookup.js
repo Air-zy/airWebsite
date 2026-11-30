@@ -1,15 +1,20 @@
 // full body renders for the rowa2 podium. open cloud only does headshots, so this is the
-// public thumbnails api through roproxy, same proxy as the username batch, no key needed
+// public thumbnails api through roproxy, same proxy as the username batch, no key needed.
+// ?kind=headshot is the leaderboard's faces, one call for the lot instead of /roblox-thumb each
 const { remember } = require('../rowautils.js');
 
 const MAX_IDS = 100;   // what one upstream call takes
 
-// the cdn urls come back tagged 30DAY, same reasoning as the headshot cache
-const cache = new Map(); // user id -> image url
+// the cdn urls come back tagged 30DAY, same reasoning as the headshot cache. 60px is a face's
+// 30 css px on a 2x screen
+const KINDS = {
+  avatar:   { path: 'avatar', size: '420x420', cache: new Map() }, // user id -> image url
+  headshot: { path: 'avatar-headshot', size: '60x60', cache: new Map() },
+};
 
 // true if roblox is still rendering some of them
-async function fetchAvatars(ids) {
-  const url = `https://thumbnails.roproxy.com/v1/users/avatar?userIds=${ids.join(',')}&size=420x420&format=Png&isCircular=false`;
+async function fetchAvatars(ids, { path, size, cache }) {
+  const url = `https://thumbnails.roproxy.com/v1/users/${path}?userIds=${ids.join(',')}&size=${size}&format=Png&isCircular=false`;
   const r = await fetch(url, { signal: AbortSignal.timeout(8000) });
   if (!r.ok) throw new Error('thumbnails ' + r.status);
 
@@ -24,13 +29,18 @@ module.exports = async (req, res) => {
   const ids = [...new Set(String(req.query.ids || '').split(',').map(Number))]
     .filter(n => Number.isInteger(n) && n > 0);
   if (!ids.length || ids.length > MAX_IDS) return res.status(400).json({ error: `need 1 to ${MAX_IDS} ids` });
+  // own keys only, ?kind=constructor would find Object's
+  const name = String(req.query.kind || 'avatar');
+  const kind = Object.hasOwn(KINDS, name) && KINDS[name];
+  if (!kind) return res.status(400).json({ error: 'kind is avatar or headshot' });
+  const { cache } = kind;
 
   const missing = () => ids.filter(id => !cache.has(id));
   try {
     // an avatar nobody has asked for in a while comes back Pending first, one retry usually lands it
-    if (missing().length && await fetchAvatars(missing())) {
+    if (missing().length && await fetchAvatars(missing(), kind)) {
       await new Promise(r => setTimeout(r, 1500));
-      await fetchAvatars(missing());
+      await fetchAvatars(missing(), kind);
     }
   } catch (err) {
     // whatever is cached still goes out, the page falls back to headshots for the rest

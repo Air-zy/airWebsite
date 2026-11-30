@@ -158,10 +158,69 @@
   .metric-item:hover { background: rgba(191, 161, 115, 0.1); color: var(--text); }
   .metric-item.active { background: rgba(191, 161, 115, 0.2); color: var(--accent); }
 
-  /* height 0 + flex so the table never sets the row height, it fills whatever the
-     scatter card next to it is and scrolls the rest */
-  .board { display: flex; flex-direction: column; }
-  #lbWrap { flex: 1 1 0; height: 0; min-height: 360px; overflow: auto; }
+  .board, .full { grid-column: 1 / -1; }
+  .board { position: relative; }
+
+  /* the leaderboard, a column per player best first, the artificialanalysis.ai look. a bar grows
+     from 1000, where new players start, up for above it and down for below. the I is the give or
+     take (ratingError). every position is a fraction of the scale from the bottom of the track,
+     set per column: --b0 and --bh the bar's start and length, --lo and --hi the ends of the I.
+     the names hang down and left, the padding left and under is their room */
+  .lb {
+    --H: 300px; position: relative; display: flex; padding: 22px 0 100px 64px;
+  }
+  .lb-col {
+    position: relative; flex: 1 1 0; min-width: 0; display: flex; flex-direction: column; align-items: center;
+    padding: 0; border: 0; background: none; color: var(--text); font: inherit; cursor: pointer;
+  }
+  /* the margin is the room for a value under a bar that hangs down */
+  .lb-track { position: relative; align-self: stretch; height: var(--H); margin-bottom: 20px; }
+  /* the baseline at 1000. a piece per column, they join up into one line across */
+  .lb-track::before {
+    content: ''; position: absolute; left: 0; right: 0; bottom: calc(var(--ref) * 100%);
+    border-top: 1px solid rgba(255, 255, 255, 0.16);
+  }
+  .lb-ref { position: absolute; left: 0; top: calc(22px + (1 - var(--ref)) * var(--H)); transform: translateY(-50%); font-size: 11px; line-height: 1.2; }
+  .lb-bar {
+    position: absolute; left: 50%; translate: -50% 0; width: min(32px, 72%);
+    bottom: calc(var(--b0) * 100%); height: calc(var(--bh) * 100%);
+    background: var(--face, var(--series-1)); border-radius: 4px 4px 0 0; transition: background-color 0.3s;
+  }
+  .down .lb-bar { border-radius: 0 0 4px 4px; }
+  /* the I. the stretch of it over the bar is dark, --da to --db, and the rest light against the page.
+     faceColor keeps every bar light enough for the dark part to show */
+  .lb-err {
+    position: absolute; left: 50%; translate: -50% 0; width: 9px;
+    bottom: calc(var(--lo) * 100%); height: calc((var(--hi) - var(--lo)) * 100%);
+  }
+  .lb-err::before, .lb-err i, .lb-err::after { content: ''; position: absolute; }
+  .lb-err::before {
+    left: 4px; width: 1px; top: 0; bottom: 0;
+    background: linear-gradient(to top, var(--text) var(--da), var(--bg) var(--da) var(--db), var(--text) var(--db));
+  }
+  .lb-err::after, .lb-err i { left: 0; right: 0; height: 1px; }
+  .lb-err::after { top: 0; background: var(--ct); }
+  .lb-err i { bottom: 0; background: var(--cb); }
+  /* past the far end of the I, above it or under it */
+  .lb-val { position: absolute; left: 50%; translate: -50% 0; bottom: calc(var(--hi) * 100% + 5px); font-size: 12px; font-weight: 600; }
+  .down .lb-val { bottom: auto; top: calc((1 - var(--lo)) * 100% + 5px); }
+  .lb-face { width: 30px; height: 30px; margin-top: 8px; border-radius: 50%; background: var(--panel); overflow: hidden; }
+  .lb-face img { display: block; width: 100%; height: 100%; animation: fade-in 0.4s ease-out; }
+  .lb-name {
+    position: absolute; top: calc(var(--H) + 66px); right: 50%; max-width: 120px;
+    transform: rotate(-45deg); transform-origin: 100% 0;
+    font-size: 12px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+  }
+  .lb-col:hover .lb-bar, .lb-col:focus-visible .lb-bar { filter: brightness(1.15); }
+  .lb-col:hover .lb-name, .lb-col:focus-visible .lb-name { color: var(--text); }
+  .lb-col:focus-visible { outline: none; }
+  .lb-col:focus-visible .lb-face { outline: 1px solid var(--accent); outline-offset: 2px; }
+  .lb-tip {
+    position: absolute; z-index: 3; padding: 7px 10px; white-space: nowrap; font-size: 12px; line-height: 1.5;
+    color: var(--muted); background: var(--panel); border: 1px solid var(--border); pointer-events: none;
+  }
+  .lb-tip b { color: var(--text); }
+
   table { width: 100%; border-collapse: collapse; font-size: 13px; }
   td.pname { max-width: 150px; }
   /* a real button so rows can be reached by keyboard, the click still bubbles to the row */
@@ -171,13 +230,6 @@
   }
   th, td { padding: 8px 6px; text-align: left; border-bottom: 1px solid var(--border); white-space: nowrap; }
   th { color: var(--muted); font-weight: 600; font-size: 12px; position: sticky; top: 0; background: var(--bg); z-index: 1; }
-  #lbWrap tr { cursor: pointer; transition: 0.1s; }
-  #lbWrap tr:hover td { background: rgba(191, 161, 115, 0.05); }
-  tr.highlight td { animation: highlightFade 3s ease-out; }
-  @keyframes highlightFade {
-    0% { background: rgba(191, 161, 115, 0.4); }
-    100% { background: transparent; }
-  }
   .muted { color: var(--muted); }
   
   /* a native dialog, showModal brings the focus trap, escape and focus going back to the opener */
@@ -594,7 +646,8 @@
   .vs-odds-note { text-align: center; margin: 6px 0 14px; }
 
   /* every chart has its numbers in a table too, folded away */
-  .tv { margin-top: 14px; font-size: 13px; }
+  /* scrolls on its own, a wide table opened on a phone would otherwise push the whole page sideways */
+  .tv { margin-top: 14px; font-size: 13px; overflow-x: auto; }
   .tv summary { cursor: pointer; color: var(--accent); width: max-content; }
   .tv table { margin-top: 8px; max-width: 640px; }
 
@@ -604,9 +657,7 @@
   /* tablet, three columns is too tight before it is too narrow */
   @media (max-width: 1150px) {
     .wrap { grid-template-columns: repeat(2, 1fr); }
-    .col-span-2, .board { grid-column: span 2; }
-    /* nothing beside it to borrow a height from anymore */
-    #lbWrap { flex: none; height: 520px; }
+    .col-span-2 { grid-column: span 2; }
     .style-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   }
 
@@ -616,7 +667,7 @@
       grid-template-columns: 1fr;
       gap: 14px; margin: 10px auto; padding: 16px;
     }
-    .col-span-2, .board { grid-column: span 1; }
+    .col-span-2 { grid-column: span 1; }
     .hero { padding-top: 10px; }
     .finder { width: 100%; }
     h2 { font-size: 19px; }
@@ -630,8 +681,32 @@
     .metric-list { max-height: 132px; }
     .metric-item { padding: 9px 10px; }   /* thumbs, not cursors */
 
-    #lbWrap { height: 440px; }
     td.pname { max-width: 110px; }
+
+    /* the leaderboard turns on its side, a row a player. same marks, the bar runs right */
+    .lb { flex-direction: column; padding: 0; }
+    .lb-ref, .lb-tip { display: none; }
+    .lb-col {
+      display: grid; grid-template-columns: 26px minmax(0, 104px) minmax(0, 1fr); grid-template-areas: "face name track";
+      align-items: center; gap: 10px; padding: 4px 0; text-align: left;
+    }
+    .lb-face { grid-area: face; width: 26px; height: 26px; margin: 0; }
+    .lb-name { grid-area: name; position: static; max-width: none; transform: none; font-size: 13px; color: var(--text); }
+    /* the right margin is the value's column, it lines up at the end of every row */
+    .lb-track { grid-area: track; height: 14px; margin: 0 40px 0 0; }
+    /* the baseline runs the height of the row, so the pieces meet between rows */
+    .lb-track::before { top: -10px; bottom: -10px; left: calc(var(--ref) * 100%); right: auto; border-top: 0; border-left: 1px solid rgba(255, 255, 255, 0.16); }
+    .lb-bar { top: 0; bottom: 0; left: calc(var(--b0) * 100%); translate: none; width: calc(var(--bh) * 100%); height: auto; border-radius: 0 4px 4px 0; }
+    .down .lb-bar { border-radius: 4px 0 0 4px; }
+    .lb-err { top: 50%; bottom: auto; left: calc(var(--lo) * 100%); translate: 0 -50%; width: calc((var(--hi) - var(--lo)) * 100%); height: 10px; }
+    .lb-err::before {
+      top: 4px; bottom: auto; left: 0; right: 0; width: auto; height: 1px;
+      background: linear-gradient(to right, var(--text) var(--da), var(--bg) var(--da) var(--db), var(--text) var(--db));
+    }
+    .lb-err::after, .lb-err i { top: 0; bottom: 0; width: 1px; height: auto; }
+    .lb-err::after { left: auto; right: 0; }
+    .lb-err i { left: 0; right: auto; }
+    .lb-val, .down .lb-val { top: 50%; bottom: auto; left: calc(100% + 6px); translate: 0 -50%; }
 
     .combat-flex { flex-direction: column; }
     .combat-grid { grid-template-columns: 1fr; }
@@ -756,10 +831,11 @@
       <div class="topbar">
         <div>
           <h2>Leaderboard</h2>
-          <div class="small">Click a player for their full profile</div>
+          <div class="small">Click a player for their full profile. Bars grow from 1000, where new players start, so a bar going down is a player under it. The I on each bar is the give or take, how sure the game is of that rating.</div>
         </div>
       </div>
       <div id="lbWrap"><div class="small muted" style="padding: 10px;">Loading…</div></div>
+      <div id="lbTip" class="lb-tip" hidden></div>
     </div>
 
     <div class="card col-span-2">
@@ -783,7 +859,16 @@
       </div>
     </div>
 
-    <div class="card col-span-2">
+    <div class="card">
+      <h2>Who plays</h2>
+      <div class="small">From the game client, so it's whatever their device reports</div>
+      <h3 class="share-h">Platform</h3>
+      <div id="platformBars"></div>
+      <h3 class="share-h">Country</h3>
+      <div id="countryBars"></div>
+    </div>
+
+    <div class="card full">
       <h2>How fights go at each rating</h2>
       <div class="combat-flex">
         <div class="combat-main">
@@ -800,15 +885,6 @@
           <div id="sidePanelContent"></div>
         </div>
       </div>
-    </div>
-
-    <div class="card">
-      <h2>Who plays</h2>
-      <div class="small">From the game client, so it's whatever their device reports</div>
-      <h3 class="share-h">Platform</h3>
-      <div id="platformBars"></div>
-      <h3 class="share-h">Country</h3>
-      <div id="countryBars"></div>
     </div>
 
     <!-- the stories below the tools, on the texture like the hero instead of in more cards -->
@@ -1869,15 +1945,152 @@
     }
   };
 
-  // the top three stand on the podium, the table picks up at 4th
+  // everyone in the chart, each bar in its player's colour. the table under it has the win rates
   function renderBoard() {
-    lbWrap.innerHTML = `<table><thead><tr>
-        <th style="width:30px">#</th><th>player</th><th style="width:90px">rating</th><th style="width:56px">win</th><th class="muted" style="width:80px">W–L</th>
-      </tr></thead><tbody>${players.slice(3).map((p, i) => `<tr id="row-${p.id}" data-pid="${p.id}">
-        <td>${i + 4}</td><td class="pname"><button type="button" class="row-btn" data-uid="${p.id}">${playerLabel(p.id)}</button></td><td>${p.rating}${pm(p)}</td><td>${p.winrate.toFixed(1)}%</td><td class="muted">${p.wins}–${p.loss}</td>
-      </tr>`).join('')}</tbody></table>`;
+    lbWrap.innerHTML = '<div id="lbChart"></div>' + tableView(['#', 'player', 'rating', 'win', 'W–L'], players.map((p, i) => [
+      i + 1, `<button type="button" class="row-btn" data-pid="${p.id}" data-uid="${p.id}">${playerLabel(p.id)}</button>`,
+      p.rating + pm(p), `${p.winrate.toFixed(1)}%`, `${p.wins}–${p.loss}`]));
+    renderLeaderboard();
     renderPodium(players.slice(0, 3));
   }
+
+  // a phone gets rows, so everyone fits. columns stop at what fits side by side at 34px each
+  const lbRows = matchMedia('(max-width: 780px)');
+  const lbTip = document.getElementById('lbTip');
+  let lbW = 0;
+
+  function renderLeaderboard() {
+    lbW = lbWrap.clientWidth;
+    const el = document.getElementById('lbChart');
+    if (!el || !lbW) return;
+    const shown = players.slice(0, lbRows.matches ? players.length : Math.max(10, Math.floor((lbW - 64) / 34)));
+    // the scale runs from the lowest I to the highest, and always takes in the baseline
+    const min = Math.min(START, ...players.map(p => p.rating - (p.err || 0)));
+    const max = Math.max(START, ...players.map(p => p.rating + (p.err || 0)));
+    const at = v => (v - min) / (max - min);
+    const f = x => x.toFixed(4);
+    el.innerHTML = `<div class="lb" style="--ref:${f(at(START))}">
+        <span class="lb-ref muted">start<br>${START}</span>
+        ${shown.map(p => {
+          const err = p.err || 0, lo = p.rating - err, hi = p.rating + err;
+          const barLo = Math.min(START, p.rating), barHi = Math.max(START, p.rating);
+          // the stretch of the I over the bar, as a share of the I from its low end. it always takes in
+          // the rating, the bar's far end, but can poke past the baseline at the other
+          const da = err ? (Math.max(lo, barLo) - lo) / (2 * err) * 100 : 0;
+          const db = err ? (Math.min(hi, barHi) - lo) / (2 * err) * 100 : 0;
+          const ink = on => on ? 'var(--bg)' : 'var(--text)';
+          return `<button type="button" class="lb-col${p.rating < START ? ' down' : ''}" data-pid="${p.id}"
+            style="--b0:${f(at(barLo))};--bh:${f(at(barHi) - at(barLo))};--lo:${f(at(lo))};--hi:${f(at(hi))};--da:${da.toFixed(1)}%;--db:${db.toFixed(1)}%;--cb:${ink(lo >= barLo)};--ct:${ink(hi <= barHi)}${faceColors.has(p.id) ? `;--face:${faceColors.get(p.id)}` : ''}">
+          <span class="lb-track"><span class="lb-bar"></span>${err ? '<span class="lb-err"><i></i></span>' : ''}<span class="lb-val">${p.rating}</span></span>
+          <span class="lb-face"><img alt="" data-face="${p.id}" hidden></span>
+          <span class="lb-name" data-uid="${p.id}">${playerLabel(p.id)}</span>
+        </button>`;
+        }).join('')}
+      </div>
+      ${shown.length < players.length ? `<div class="small chart-note">The top ${shown.length} of ${players.length}, the table has everyone.</div>` : ''}`;
+    onceVisible(el, () => loadFaces().then(faces => el.querySelectorAll('img[data-face]').forEach(img => {
+      const id = img.dataset.face;
+      if (!faces[id]) return;
+      // the cdn sends cors headers, so the pixels can be read for the bar colour
+      img.crossOrigin = 'anonymous';
+      img.onload = () => {
+        img.hidden = false;
+        if (!faceColors.has(id)) faceColors.set(id, faceColor(img));
+        if (faceColors.get(id)) img.closest('.lb-col').style.setProperty('--face', faceColors.get(id));
+      };
+      img.src = faces[id];
+    })), { rootMargin: '200px' });
+  }
+
+  // a bar wears its player's face: the colour covering the most of their headshot. a plain mean of the
+  // pixels turned a yellow face under a blue cap olive, and an all black avatar into a bar the page
+  // swallowed. lightness stays in 0.55 to 0.85 so every bar stands off the page and under the dark half of the I
+  const faceColors = new Map(); // id -> css colour, null when the pixels could not be read
+  const HUES = 18;
+  const toLinear = c => (c /= 255) <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4;
+  // oklab, so a mean of colours is the colour people would call their mix
+  function oklab(r, g, b) {
+    [r, g, b] = [r, g, b].map(toLinear);
+    const l = Math.cbrt(0.4122214708 * r + 0.5363325363 * g + 0.0514459929 * b);
+    const m = Math.cbrt(0.2119034982 * r + 0.6806995451 * g + 0.1073969566 * b);
+    const s = Math.cbrt(0.0883024619 * r + 0.2817188376 * g + 0.6299787005 * b);
+    return [0.2104542553 * l + 0.7936177850 * m - 0.0040720468 * s,
+      1.9779984951 * l - 2.4285922050 * m + 0.4505937099 * s,
+      0.0259040371 * l + 0.7827717662 * m - 0.8086757660 * s];
+  }
+  function faceColor(img) {
+    const c = document.createElement('canvas');
+    c.width = c.height = 60;
+    const ctx = c.getContext('2d', { willReadFrequently: true });
+    ctx.drawImage(img, 0, 0, 60, 60);
+    let px;
+    try { px = ctx.getImageData(0, 0, 60, 60).data; } catch { return null; }
+
+    // pixels by hue, the greys left out since black and white have no hue to give
+    const bins = Array.from({ length: HUES }, () => [0, 0, 0, 0]);
+    let n = 0, light = 0;
+    for (let i = 0; i < px.length; i += 4) {
+      if (px[i + 3] < 128) continue;   // the see-through backdrop
+      const [L, a, b] = oklab(px[i], px[i + 1], px[i + 2]);
+      n++;
+      light += L;
+      if (Math.hypot(a, b) < 0.04) continue;
+      const bin = bins[Math.floor((Math.atan2(b, a) / Math.PI + 1) / 2 * HUES) % HUES];
+      bin[0] += L; bin[1] += a; bin[2] += b; bin[3]++;
+    }
+    if (!n) return null;
+    const clampL = L => Math.min(0.85, Math.max(0.55, L)).toFixed(3);
+
+    // a hue counts its neighbours either side, so one on a bin edge is not split in two
+    const near = k => [k, (k + 1) % HUES, (k + HUES - 1) % HUES].map(j => bins[j]);
+    const sizes = bins.map((_, k) => sum(near(k).map(b => b[3])));
+    const top = sizes.indexOf(Math.max(...sizes));
+    // under an eighth of the face in colour is a black and white avatar, so a grey bar
+    if (sizes[top] < n / 8) return `oklch(${clampL(light / n)} 0 0)`;
+    const [L, a, b] = [0, 1, 2].map(i => sum(near(top).map(bin => bin[i])) / sizes[top]);
+    return `oklch(${clampL(L)} ${Math.hypot(a, b).toFixed(3)} ${(Math.atan2(b, a) * 180 / Math.PI).toFixed(1)})`;
+  }
+
+  // every face in a batch of 100, one request each and not one a player. the site allows 30 a
+  // half minute, 22 headshot calls on top of the page's own had a reload getting 429s
+  let faces;
+  const loadFaces = () => (faces ??= Promise.all(Array.from({ length: Math.ceil(players.length / 100) }, (_, i) =>
+    fetch(`/api/roblox-avatars?kind=headshot&ids=${players.slice(i * 100, i * 100 + 100).map(p => p.id).join(',')}`)
+      .then(r => r.ok ? r.json() : {})
+      .catch(() => ({}))
+  )).then(parts => Object.assign({}, ...parts)));
+
+  // the columns lay out off the width, so a resize can change how many fit
+  new ResizeObserver(([e]) => {
+    if (players.length && Math.round(e.contentRect.width) !== lbW) renderLeaderboard();
+  }).observe(lbWrap);
+
+  // over the value, the win rate and record the columns leave out
+  function showLbTip(col) {
+    const p = byId.get(col.dataset.pid);
+    if (!p) return;
+    lbTip.innerHTML = `<b>${playerLabel(p.id)}</b> ${ordinal(players.indexOf(p) + 1)}<br>` +
+      `${p.rating}${p.err ? ` ±${p.err}` : ''} rating<br>${p.winrate.toFixed(1)}% win, ${p.wins}–${p.loss}`;
+    lbTip.hidden = false;
+    const box = lbTip.parentElement.getBoundingClientRect();
+    const c = col.getBoundingClientRect();
+    // over the highest thing in the column, the value on a bar going up, the baseline end on one going down
+    const high = Math.min(...[...col.querySelectorAll('.lb-val, .lb-bar, .lb-err')].map(e => e.getBoundingClientRect().top));
+    const x = c.left + c.width / 2 - box.left - lbTip.offsetWidth / 2;
+    lbTip.style.left = Math.min(Math.max(x, 0), box.width - lbTip.offsetWidth) + 'px';
+    lbTip.style.top = high - box.top - lbTip.offsetHeight - 6 + 'px';
+  }
+  lbWrap.addEventListener('pointerover', (e) => {
+    if (e.pointerType === 'touch') return;
+    const col = e.target.closest('.lb-col');
+    col ? showLbTip(col) : lbTip.hidden = true;
+  });
+  lbWrap.addEventListener('pointerleave', () => lbTip.hidden = true);
+  lbWrap.addEventListener('focusin', (e) => {
+    const col = e.target.closest('.lb-col');
+    col ? showLbTip(col) : lbTip.hidden = true;
+  });
+  lbWrap.addEventListener('focusout', () => lbTip.hidden = true);
 
   const CROWN = '<svg class="crown" viewBox="0 0 34 22" aria-hidden="true"><path fill="currentColor" d="M2 5l8 7 7-11 7 11 8-7-3 17H5z"/></svg>';
 
@@ -2031,22 +2244,12 @@
         options: {
           responsive: true, maintainAspectRatio: false,
           animation: !reduceMotion && { duration: 600, easing: 'easeInOutQuart' },
+          // straight to their profile, like a dot anywhere else on the page
           onClick: (e, elements) => {
-            if (elements.length > 0) {
-              const { datasetIndex, index } = elements[0];
-              const dataPoint = charts.c1.data.datasets[datasetIndex].data[index];
-              const row = document.getElementById(`row-${dataPoint.id}`);
-              if (row) {
-                row.scrollIntoView({ behavior: 'smooth', block: 'center' });
-                row.classList.remove('highlight');
-                void row.offsetWidth;
-                row.classList.add('highlight');
-              } else {
-                // podium players have no row, straight to their profile instead
-                const p = byId.get(dataPoint.id);
-                if (p) openPlayerModal(p);
-              }
-            }
+            if (!elements.length) return;
+            const { datasetIndex, index } = elements[0];
+            const p = byId.get(charts.c1.data.datasets[datasetIndex].data[index].id);
+            if (p) openPlayerModal(p);
           },
           plugins: {
             legend: {
