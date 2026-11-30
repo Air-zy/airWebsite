@@ -144,6 +144,8 @@ module.exports = {
     vBreak: version(['js/breakdown.js']),
     // /roblox's own css and js. the page loads home's main.css and dither.js too, with v
     vRoblox: version(['roblox/roblox.css', 'roblox/roblox.js', 'roblox/figure.worker.js', 'roblox/figure/rig.json']),
+    // what /rowa2 and a player's page share. profile.js hands its own on to r6.js, so r6.js is in here as well
+    vRowa: version(['ROWA/rowa.css', 'ROWA/texture.js', 'ROWA/profile.js', 'ROWA/r6.js']),
     // the chess page's (chess.html loads analysis.js with it, analysis.js passes it on to the workers, the opening books
     // and the sounds). the engines' wasm stays out, a new cynical would make everyone download its 43 MB with a new
     // page, and the files the workers load by name (chess.js, rules.js, verityb.js) can't carry it
@@ -163,10 +165,13 @@ if (require.main === module) {
   const html = fs.readFileSync(__dirname + '/../public/index.html', 'utf8');
   const chess = fs.readFileSync(__dirname + '/../public/chess.html', 'utf8');
   const roblox = fs.readFileSync(__dirname + '/../public/roblox/roblox.html', 'utf8');
+  const rowa = ['ROWA/rowa2.html', 'ROWA/player.html'].map(f => fs.readFileSync(__dirname + '/../public/' + f, 'utf8'));
 
   // every token a page asks for has to exist here, and every shape has to be used by one of them
-  const used = [...(html + chess + roblox).matchAll(/<!--#(\w+)-->/g)].map(m => m[1]);
+  const used = [...[html, chess, roblox, ...rowa].join('').matchAll(/<!--#(\w+)-->/g)].map(m => m[1]);
   a.ok(used.length, 'index.html lost its tokens');
+  for (const page of rowa) for (const f of ['/ROWA/rowa.css?v=<!--#vRowa-->', '/ROWA/texture.js?v=<!--#vRowa-->', '/ROWA/profile.js?v=<!--#vRowa-->'])
+    a.ok(page.includes(f), `a rowa page loads ${f}`);
   a.ok(chess.includes('analysis.js?v=<!--#vChess-->'), 'the chess page loads its script versioned');
   // static sees the roblox folder before pagesRouter does, so /roblox 301s to /roblox/. a ./ path there only works because
   // of that, absolute ones work at either

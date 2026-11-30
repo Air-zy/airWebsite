@@ -1,0 +1,254 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width,initial-scale=1" />
+<!-- /ROWA/<id> (routes/rblxapp/routes/rowauser.js) swaps this title for the player's name and puts their
+     preview tags in, so a shared link unfurls with their avatar -->
+<title>ROWA 2 player</title>
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wght@400..700&family=Archivo+Black&display=swap">
+<link rel="stylesheet" href="/ROWA/rowa.css?v=<!--#vRowa-->">
+<style>
+  /* the profile from /rowa2's popup, given the whole page. it sits on the texture with a hairline
+     under the wordmark, the way the board's tools do */
+  .page { position: relative; z-index: 1; max-width: 1180px; margin: 0 auto; padding: 26px 24px 30px; }
+  .top { display: flex; align-items: baseline; justify-content: space-between; gap: 16px; padding-bottom: 18px; margin-bottom: 26px; border-bottom: 1px solid var(--border); }
+  .mark { font-family: var(--display); font-size: 30px; line-height: 1; letter-spacing: 0.01em; color: var(--text); text-decoration: none; }
+  .mark:hover { color: var(--gold); }
+  .top .small a { color: var(--accent); }
+  .pf-side { top: 20px; }
+  /* the name in the display face, on a profile and on the page that says there is none */
+  :is(.pf-head, .gone) h1 { font-family: var(--display); font-weight: 400; font-size: clamp(34px, 4.4vw, 54px); line-height: 1; letter-spacing: 0.01em; overflow-wrap: anywhere; }
+  #pfHeadMore .pf-sub { margin-top: 2px; }
+  .gone { max-width: 62ch; font-size: 16px; line-height: 1.55; color: var(--muted); }
+  .gone h1 { margin: 0 0 14px; color: var(--text); }
+  .gone a { color: var(--accent); }
+
+  /* who they follow, a face and a name a row, each to that player's page */
+  .fl-row {
+    display: grid; grid-template-columns: 26px minmax(0, 1fr) auto; align-items: center; gap: 10px;
+    padding: 6px 0; border-bottom: 1px solid var(--border); font-size: 13px; color: var(--text); text-decoration: none;
+  }
+  .fl-face { width: 26px; height: 26px; border-radius: 50%; overflow: hidden; background: var(--panel); }
+  .fl-face img { display: block; width: 100%; height: 100%; animation: fade-in 0.4s ease-out; }
+  .fl-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .fl-row:hover .fl-name, .fl-row:focus-visible .fl-name { color: var(--gold); }
+  .fl-row:focus-visible { outline: none; }
+
+  /* keybinds read down the first column and on down the second */
+  .kb { display: grid; grid-auto-flow: column; grid-template-rows: repeat(var(--rows), auto); column-gap: 32px; }
+  .kb-row { display: flex; justify-content: space-between; align-items: center; gap: 10px; padding: 5px 0; border-bottom: 1px solid var(--border); font-size: 13px; }
+  .kb-row > :last-child { display: flex; gap: 4px; }
+  kbd {
+    min-width: 12px; padding: 2px 7px; text-align: center; font: 600 12px Archivo, system-ui, sans-serif;
+    color: var(--muted); background: var(--panel); border: 1px solid var(--border); border-bottom-width: 2px;
+  }
+  .kb-row.own kbd { color: var(--gold); border-color: color-mix(in srgb, var(--gold) 45%, var(--border)); }
+
+  /* a phone on its side, drawn to scale, the buttons where they put them */
+  .touch { display: block; width: 100%; max-width: 560px; height: auto; margin-top: 6px; }
+  .touch .screen { fill: rgba(255, 255, 255, 0.02); stroke: var(--border); stroke-width: 2; }
+  .touch circle { fill: rgba(191, 161, 115, 0.1); stroke: var(--accent); stroke-width: 1.5; }
+  .touch text { fill: var(--text); font: 600 15px Archivo, system-ui, sans-serif; text-anchor: middle; dominant-baseline: central; }
+
+  @media (max-width: 780px) {
+    .page { padding: 16px 16px 24px; }
+    .top { margin-bottom: 14px; }
+    .mark { font-size: 24px; }
+    .pf-head h1 { font-size: 32px; }
+    .kb { grid-auto-flow: row; grid-template-rows: none; }
+  }
+</style>
+</head>
+<body>
+  <div class="bg-texture" id="bgTexture" aria-hidden="true"></div>
+  <script src="/ROWA/texture.js?v=<!--#vRowa-->"></script>
+
+  <main class="page">
+    <div class="top">
+      <a class="mark" href="/rowa2">ROWA 2</a>
+      <span class="small"><a href="/rowa2">The ranked board</a></span>
+    </div>
+    <div id="pfHost"><div class="small">Loading…</div></div>
+  </main>
+
+  <footer class="page-footer">
+    <p class="small-p">
+      Stats come from the ROWA game datastore. If you would rather your data was not here,
+      <a href="/#contact-frame">get in touch</a> and I will remove it.
+    </p>
+    <p class="small-p"><!--#copyright--></p>
+  </footer>
+
+<script type="module">
+  import {
+    $, players, byId, mountProfile, renderProfile, loadBoard, makePlayer, loadNames, applyNames, headshots, playerLabel, ordinal, daysAgo, cap
+  } from '/ROWA/profile.js?v=<!--#vRowa-->';
+
+  const host = $('pfHost');
+  const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
+  const say = html => { host.innerHTML = `<div class="gone">${html}</div>`; };
+
+  // the last part of /ROWA/<id>, the server only sends this page for digits
+  const id = location.pathname.split('/').filter(Boolean).pop() || '';
+
+  // ---- keybinds ----
+  // the save's order, one [key, key] pair each. the last four have no names anywhere the site can read
+  const ACTIONS = ['Sprint', 'Parry', 'Dash', 'Feint', 'Slide', 'Heavy', 'Light', 'Ability',
+    ...Array.from({ length: 10 }, (_, i) => `Hotbar ${i + 1}`), ...[19, 20, 21, 22].map(n => `Slot ${n}`)];
+
+  // roblox KeyCode values, which follow SDL's. 0 to 2 are the mouse buttons, saved as their UserInputType
+  const KEYS = {
+    0: 'M1', 1: 'M2', 2: 'M3', 8: 'Backspace', 9: 'Tab', 13: 'Enter', 19: 'Pause', 27: 'Esc', 32: 'Space', 127: 'Delete',
+    39: "'", 44: ',', 45: '-', 46: '.', 47: '/', 59: ';', 61: '=', 91: '[', 92: '\\', 93: ']', 96: '`',
+    266: 'Num .', 267: 'Num /', 268: 'Num *', 269: 'Num -', 270: 'Num +', 271: 'Num Enter', 272: 'Num =',
+    273: 'Up', 274: 'Down', 275: 'Right', 276: 'Left', 277: 'Insert', 278: 'Home', 279: 'End', 280: 'Page Up', 281: 'Page Down',
+    300: 'Num Lock', 301: 'Caps Lock', 302: 'Scroll Lock', 303: 'Right Shift', 304: 'Left Shift', 305: 'Right Ctrl', 306: 'Left Ctrl',
+    307: 'Right Alt', 308: 'Left Alt', 309: 'Right Meta', 310: 'Left Meta', 311: 'Left Super', 312: 'Right Super',
+    1000: 'X', 1001: 'Y', 1002: 'A', 1003: 'B', 1004: 'R1', 1005: 'L1', 1006: 'R2', 1007: 'L2', 1008: 'R3', 1009: 'L3',
+    1010: 'Start', 1011: 'Select', 1012: 'D-pad Left', 1013: 'D-pad Right', 1014: 'D-pad Up', 1015: 'D-pad Down'
+  };
+  for (let c = 48; c <= 57; c++) KEYS[c] = String.fromCharCode(c);
+  for (let c = 97; c <= 122; c++) KEYS[c] = String.fromCharCode(c - 32);
+  for (let n = 0; n <= 9; n++) KEYS[256 + n] = `Num ${n}`;
+  for (let n = 1; n <= 15; n++) KEYS[281 + n] = `F${n}`;
+  const keyName = code => KEYS[code] ?? `key ${code}`;
+
+  // the pair most of the board has in each slot, near enough the game's defaults: most never touch them
+  function commonBinds() {
+    const all = players.map(q => q.raw.keybindData).filter(Array.isArray);
+    return ACTIONS.map((_, i) => {
+      const tally = new Map();
+      for (const k of all) { const s = JSON.stringify(k[i]); tally.set(s, (tally.get(s) || 0) + 1); }
+      return [...tally].sort((a, b) => b[1] - a[1])[0]?.[0];
+    });
+  }
+
+  function keybindsHtml(p) {
+    const binds = p.raw.keybindData;
+    if (!Array.isArray(binds) || !binds.length) return '';
+    const common = commonBinds();
+    let changed = 0;
+    const rows = binds.slice(0, ACTIONS.length).map((pair, i) => {
+      const keys = (pair || []).filter(c => c != null && c !== -1);
+      const own = common[i] && JSON.stringify(pair) !== common[i];
+      changed += own ? 1 : 0;
+      return `<div class="kb-row${own ? ' own' : ''}"><span>${ACTIONS[i]}</span>
+        <span>${keys.length ? keys.map(c => `<kbd>${esc(keyName(c))}</kbd>`).join('') : '<span class="muted">none</span>'}</span></div>`;
+    });
+    const lead = !changed ? 'All the same as most players use.'
+      : `${changed} of ${rows.length} in gold, where theirs differs from what most players use.`;
+    return `<div class="hl-group"><h3>Keybinds</h3><div class="small hl-lead">${lead}</div>
+      <div class="kb" style="--rows:${Math.ceil(rows.length / 2)}">${rows.join('')}</div></div>`;
+  }
+
+  // ---- mobile buttons ----
+  // [x, y, size, ?] a button, in keybind order. x and y count in from the bottom right corner, all zero is
+  // a button they never moved. the fourth number is unknown, so it is not drawn
+  const PHONE = { w: 844, h: 390 };
+  function touchHtml(p) {
+    const td = p.raw.touchData;
+    if (!Array.isArray(td)) return '';
+    const placed = td.map((b, i) => ({ name: ACTIONS[i], x: +b?.[0] || 0, y: +b?.[1] || 0, size: +b?.[2] || 0 }));
+    const moved = placed.filter(b => (b.x || b.y) && b.size > 0);
+    if (!moved.length) return '';
+    const left = placed.filter(b => !moved.includes(b)).map(b => b.name.toLowerCase());
+    const circles = [...moved].sort((a, b) => b.size - a.size).map(b => {
+      const cx = PHONE.w - b.x, cy = PHONE.h - b.y;
+      return `<circle cx="${cx}" cy="${cy}" r="${b.size / 2}"></circle><text x="${cx}" y="${cy}">${b.name}</text>`;
+    }).join('');
+    return `<div class="hl-group"><h3>Mobile buttons</h3>
+      <div class="small hl-lead">Where they put them, on a phone held sideways.${left.length ? ` Not moved: ${left.join(', ')}.` : ''}</div>
+      <svg class="touch" viewBox="0 0 ${PHONE.w} ${PHONE.h}" role="img" aria-label="Their mobile button layout">
+        <rect class="screen" x="1" y="1" width="${PHONE.w - 2}" height="${PHONE.h - 2}" rx="34"></rect>${circles}
+      </svg></div>`;
+  }
+
+  // ---- who they follow ----
+  function followsHtml(p) {
+    const ids = [...new Set((p.raw.meta?.followedIds || []).map(String))].filter(x => /^\d+$/.test(x));
+    if (!ids.length) return '';
+    const rows = ids.map(f => {
+      const q = byId.get(f);
+      const where = q ? `${q.rating} rating, ${ordinal(q.rank)}` : 'not ranked';
+      return `<a class="fl-row" href="/ROWA/${f}"><span class="fl-face"><img alt="" data-face="${f}" hidden></span>
+        <span class="fl-name" data-uid="${f}">${esc(playerLabel(f))}</span><span class="muted">${where}</span></a>`;
+    });
+    return `<div class="hl-group"><h3>Follows</h3>${rows.join('')}</div>`;
+  }
+
+  async function fillFaces() {
+    const imgs = [...document.querySelectorAll('img[data-face]')];
+    if (!imgs.length) return;
+    const urls = await headshots(imgs.map(i => i.dataset.face));
+    for (const img of imgs) {
+      if (!urls[img.dataset.face]) continue;
+      img.src = urls[img.dataset.face];
+      img.hidden = false;
+    }
+  }
+
+  // ---- first and last seen ----
+  const dateFmt = new Intl.DateTimeFormat(undefined, { day: 'numeric', month: 'short', year: 'numeric' });
+  function seenLine(p) {
+    const { first, last } = p.raw.meta || {};
+    if (!first && !last) return '';
+    const ago = t => {
+      const d = daysAgo(t);
+      return d === 0 ? 'today' : d === 1 ? 'yesterday' : d < 30 ? `${d} days ago` : `on ${dateFmt.format(t * 1000)}`;
+    };
+    const parts = [first && `Playing since ${dateFmt.format(first * 1000)}`, last && `last seen ${ago(last)}`].filter(Boolean);
+    return cap(parts.join(', ')) + '.';
+  }
+
+  async function main() {
+    if (!/^\d+$/.test(id)) return say('<h1>No such player</h1>That is not a Roblox user id.');
+
+    // the board has the save of everyone on it. anyone else's came in the page itself as #pfSave, the
+    // server read it for the link preview anyway (rblxapp/routes/rowauser.js)
+    try {
+      await loadBoard();
+    } catch (err) {
+      return say(`Couldn't load the player data (${esc(err.message)}). Refresh to try again.`);
+    }
+
+    const ranked = byId.get(id);
+    const sent = $('pfSave') && JSON.parse($('pfSave').textContent);
+    if (!ranked && !sent) return say(`Couldn't load the player data. Refresh to try again.`);
+    const raw = ranked ? null : sent.value;
+    // names for everyone the profile can mention: them, the board (similar players, playstyle) and who they follow
+    const named = loadNames([id, ...players.map(q => q.id), ...((ranked?.raw || raw)?.meta?.followedIds || []).map(String)]);
+    if (!ranked && !raw) {
+      await named;
+      document.title = `${playerLabel(id)} · ROWA 2`;
+      return say(`<h1 data-uid="${id}">${esc(playerLabel(id))}</h1>No ROWA 2 save for this player. They may never have played, or their data was removed.
+        <br><a href="/rowa2">The ranked board</a>`);
+    }
+
+    const p = ranked || makePlayer(id, null, raw);
+    await named;   // otherwise the heading says the raw id for a moment
+    mountProfile(host, 'h1');
+    renderProfile(p);
+
+    const seen = seenLine(p);
+    if (seen) $('pfHeadMore').innerHTML = `<div class="pf-sub">${seen}</div>`;
+    $('pfMore').innerHTML = followsHtml(p) + keybindsHtml(p) + touchHtml(p);
+    // versus lives on the board and only knows the players on it
+    const other = players.find(q => q !== p);
+    if (ranked && other) $('pfFootStart').innerHTML = `<a class="btn" href="/rowa2?vs=${p.id},${other.id}">Compare with someone</a>`;
+
+    applyNames();
+    fillFaces();
+  }
+
+  // a player tile (fights most like) goes to that player's page, the popup on /rowa2 opens it in place
+  document.addEventListener('click', e => {
+    const el = e.target.closest('[data-pid]');
+    if (el) location.href = `/ROWA/${el.dataset.pid}`;
+  });
+
+  main();
+</script>
+</body>
+</html>

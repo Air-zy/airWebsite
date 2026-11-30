@@ -84,9 +84,18 @@ module.exports = async (req, res) => {
 };
 
 // where one player sits, null when they are not on the board or it is down. the rig route only
-// builds avatars for players on it, /rowa/:id shows the rank
+// builds avatars for players on it
 module.exports.rankOf = async id => {
   const list = await rows().catch(() => []);
   const i = list.findIndex(p => p.id === String(id));
   return i < 0 ? null : { rank: i + 1, rating: list[i].rating };
+};
+
+// { value, board }: a player's save, undefined when roblox has none, and where they sit or null. a ranked
+// player's save comes off this cache, so their profile costs roblox nothing, anyone else's is read fresh.
+// rejects only when roblox does
+module.exports.playerSave = async id => {
+  const board = await module.exports.rankOf(id);
+  const cached = board && await save({ id: String(id), rating: board.rating }).catch(() => undefined);
+  return { value: cached ?? await getPlrData(id), board };
 };

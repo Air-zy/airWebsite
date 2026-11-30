@@ -1,7 +1,15 @@
+const path = require('path');
 const { readFile } = require('fs').promises;
-const { getThumb, getPlrData } = require('../rowautils');
+const { getThumb } = require('../rowautils');
 const { idtoname } = require('../rblxutils');
-const { rankOf } = require('../../api/rowa2/board.js');
+const { playerSave } = require('../../api/rowa2/board.js');
+
+// the page itself is public/ROWA/player.html, built into dist at boot like every other page. read once, the
+// build only changes with a restart. a failed read is dropped so the next visit tries again
+const PAGE = path.join(__dirname, '../../../dist/ROWA/player.html');
+let page = null;
+const template = () => (page ??= readFile(PAGE, 'utf8').catch(err => { page = null; throw err; }));
+
 module.exports = async (req, res, next) => {
   const num_id = Number(req.params.userid);
   if (!Number.isInteger(num_id)) {
@@ -13,17 +21,18 @@ module.exports = async (req, res, next) => {
   let displayName = id;
 
   // the same calls /api/rowa/:id and /api/roblox-user/:id make, without a round trip back into this server.
-  // the save only has the fight log a rating is solved from, the number itself comes off the board
-  const [rowaRes, robloxRes, spot] = await Promise.allSettled([getPlrData(id), idtoname(id), rankOf(id)]);
+  // the save only has the fight log a rating is solved from, the number itself comes off the board. a ranked
+  // player's save is the board's cached copy
+  const [rowaRes, robloxRes, thumbRes] = await Promise.allSettled([playerSave(id), idtoname(id), getThumb(id)]);
 
   if (rowaRes.status === 'fulfilled') {
-    const data = rowaRes.value || {}; // no datastore entry for this id
+    const data = rowaRes.value.value || {}; // no datastore entry for this id
     loss = String(data.loss ?? loss);
     wins = String(data.wins ?? wins);
   } else {
     console.log('rowa fetch err', rowaRes.reason);
   }
-  const ranked = spot.value; // rankOf never rejects
+  const ranked = rowaRes.value?.board;
   const rating = ranked ? `rating: ${ranked.rating} (#${ranked.rank})` : 'unranked';
 
   if (robloxRes.status === 'fulfilled') {
@@ -41,16 +50,16 @@ module.exports = async (req, res, next) => {
   const title = displayName;
   const desc = truncate(`${rating} \nwins: ${wins} \nlost: ${loss}`, 200);
 
-  let userThumbnail = null
+  if (thumbRes.status === 'rejected') console.log("rowautils thumbErr:", thumbRes.reason);
+  const userThumbnail = thumbRes.value;
+
+  // the page gets the board, which holds a ranked player's save. anyone else's goes in the page, already read
+  // above, < escaped so nothing in it can close the script tag. a failed read sends none, the page says so
+  const save = !ranked && rowaRes.status === 'fulfilled'
+    ? `\n<script type="application/json" id="pfSave">${JSON.stringify({ value: rowaRes.value.value ?? null }).replace(/</g, '\\u003c')}</script>` : '';
+
   try {
-    userThumbnail = await getThumb(id)
-  } catch (err) {
-    console.log("rowautils thumbErr:",err)
-  }
-  try {
-    let html = await readFile(__dirname + '/res/rowaPlr.html', 'utf8');
     let meta =
-      `<title>${esc(title)}</title>\n` +
       `<meta property="og:title" content="${esc(title)}">\n` +
       `<meta name="description" content="${esc(desc)}">\n` +
       `<meta property="og:description" content="${esc(desc)}">`;
@@ -62,10 +71,11 @@ module.exports = async (req, res, next) => {
         meta += `\n<meta property="og:image:alt" content="${esc(title)}">`;
     }
 
-    html = html.replace(/<head(?:\s[^>]*)?>/i, m => m + '\n' + meta);
+    // the page's own title is a placeholder, theirs goes in its place and the preview tags after it
+    const html = (await template()).replace(/<title>[^<]*<\/title>/i, () => `<title>${esc(title)}</title>\n${meta}${save}`);
     res.send(html);
   } catch (err) {
-    console.log("injectile meta on rowaPlr html err:", err)
+    console.log("injectile meta on rowa player html err:", err)
     res.status(500).end();
   }
 };

@@ -1,0 +1,256 @@
+/* what /rowa2 and a player's page at /ROWA/<id> share: the palette, the drifting texture and the
+   profile. each page keeps its own layout in its own style tag */
+:root {
+  color-scheme: dark;
+  --bg: #131110;
+  --panel: #1e1b16;
+  --muted: #b0a896; /* Brighter muted */
+  --text: #fbf5ea; /* Brighter text */
+  --accent: #bfa173;
+  --accent2: #a38350;
+  --border: #322d25;
+  --gold: #e8c771;
+  --silver: #cfd3da;
+  --bronze: #c98a5a;
+  --display: 'Archivo Black', Impact, 'Arial Black', sans-serif;
+  /* chart marks. series 1 to 3 passed the colourblind and contrast checks together on --bg,
+     every pair, so they hold up even in a scatter. context is the de-emphasis grey behind
+     a highlighted mark. text never wears these */
+  --series-1: #b8862e;
+  --series-2: #3987e5;
+  --series-3: #d55181;
+  --context: #6e6555;
+}
+html {
+  background: var(--bg);
+}
+html, body {
+  height: 100%;
+  margin: 0;
+  color: var(--text);
+  font-family: Archivo, system-ui, Segoe UI, Roboto, Helvetica, Arial, sans-serif;
+  /* digits line up in every table and stat column */
+  font-variant-numeric: tabular-nums;
+}
+/* a display rule on an img otherwise beats the hidden attribute and draws an empty box while it loads */
+[hidden] { display: none !important; }
+::selection { background: rgba(232, 199, 113, 0.3); color: #fff; }
+:focus-visible { outline: 1px solid var(--accent); outline-offset: 2px; }
+
+/* thin scrollbars everywhere. scrollbar-width isnt inherited, so it goes on every element.
+   the webkit rules only matter where scrollbar-width isnt supported yet */
+* { scrollbar-width: thin; scrollbar-color: rgba(191, 161, 115, 0.35) transparent; }
+::-webkit-scrollbar { width: 6px; height: 6px; }
+::-webkit-scrollbar-thumb { background: rgba(191, 161, 115, 0.35); border-radius: 3px; }
+::-webkit-scrollbar-track { background: transparent; }
+
+/* drifting ROWA2 wordmark texture.
+   sized as a square of the viewport diagonal and centred, because a square that big
+   still covers the screen at any rotation. the old version used a fixed row count in
+   a percentage box, so tall screens ran out of rows and the far corner sat empty. */
+.bg-texture {
+  position: fixed;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%) rotate(-16deg);
+  z-index: 0;
+  overflow: hidden;
+  pointer-events: none;
+  user-select: none;
+  opacity: 0.03;
+}
+/* max-content so -50% is exactly one copy of the text. as a full width box it was half the
+   square instead, and every band jumped sideways when its loop restarted.
+   a loop is a whole copy, a few screens wide, hence the long durations. it moves in whole
+   px steps, --steps is a copy's width. drifting this slowly but smoothly redrew the screen
+   every frame for shifts too small to see, 2 to 5x the gpu time */
+.bg-row {
+  display: flex;
+  width: max-content;
+  white-space: nowrap;
+  height: var(--band-h);
+  animation: bg-drift 330s steps(var(--steps, 4000)) infinite;
+  will-change: transform;   /* transform only, so it lives on the compositor */
+}
+/* every other band runs backwards, so the texture cuts across itself */
+.bg-row:nth-child(even) {
+  animation-direction: reverse;
+  animation-duration: 430s;
+}
+.bg-row:nth-child(4n+1) { animation-duration: 385s; }
+.bg-row:nth-child(4n)   { animation-duration: 490s; }
+
+.bg-row span {
+  font-family: var(--display);
+  font-size: var(--band-fs);
+  line-height: var(--band-h);
+  letter-spacing: 0.04em;
+  padding-right: 0.35em;
+  /* soft focus through the shadow, so the blur is drawn once with the text. a filter on the
+     texture worked it out again every frame, 3 to 5x the gpu time */
+  color: transparent;
+  text-shadow: 0 0 0.17em var(--text);
+}
+/* each band holds the text twice, so shifting exactly one copy loops seamlessly */
+@keyframes bg-drift {
+  from { transform: translateX(-50%); }
+  to   { transform: translateX(0); }
+}
+
+/* a link can wear it too, so it says its own font instead of taking the button default */
+.btn { display: inline-block; background: transparent; border: 1px solid var(--border); padding: 6px 12px; color: var(--accent); cursor: pointer; font-family: inherit; font-size: 13px; text-decoration: none; transition: 0.2s; }
+.btn:hover { background: rgba(191, 161, 115, 0.1); border-color: var(--accent); }
+.small { font-size: 12px; color: var(--muted); }
+
+.chartWrap.rating-chart { height: 180px; margin-top: 8px; }
+canvas { width: 100% !important; height: 100% !important; display: block; }
+
+.muted { color: var(--muted); }
+
+pre { white-space: pre-wrap; word-wrap: break-word; color: var(--text); font-size: 12px; }
+
+/* podium spots and the profile of whoever holds one. the laurel art is gold, the other two are tinted
+   off it. a profile outside the top three wears the accent, set first so the ranks win */
+.pf { --metal: var(--accent); }
+.pod-1, .rank-1 { --metal: var(--gold); }
+.pod-2, .rank-2 { --metal: var(--silver); --tint: grayscale(1) brightness(1.35); }
+.pod-3, .rank-3 { --metal: var(--bronze); --tint: sepia(0.6) saturate(1.3) hue-rotate(-18deg) brightness(0.85); }
+
+/* renders arrive trimmed to the body, so contain + bottom puts the feet on the floor of the box */
+.fig { display: block; flex: none; }
+.fig img {
+  display: block; width: 100%; height: 100%; object-fit: contain; object-position: 50% 100%;
+  animation: fade-in 0.4s ease-out;
+}
+@keyframes fade-in { from { opacity: 0; } }
+
+/* laurel wreath, the art is the right half and the left is it mirrored. --lgap is the
+   room left in the middle, users set content once they want it showing */
+.laurel { isolation: isolate; }
+.laurel::before, .laurel::after {
+  position: absolute; z-index: -1; bottom: 0; height: 90%; aspect-ratio: 442 / 703;
+  background: url(/img/laurel.avif) center / contain no-repeat;
+  filter: var(--tint, none);
+  animation: laurel-grow 1.1s cubic-bezier(0.2, 0.8, 0.2, 1) 0.1s both;
+}
+.laurel::before { right: 50%; margin-right: var(--lgap); transform: scaleX(-1); }
+.laurel::after { left: 50%; margin-left: var(--lgap); }
+/* up from the stems, the way a branch would grow */
+@keyframes laurel-grow { from { clip-path: inset(100% 0 0 0); opacity: 0; } }
+
+/* ---- profile, their figure on the left and the stats beside it ---- */
+.pf { display: grid; grid-template-columns: minmax(240px, min(440px, 40%)) minmax(0, 1fr); gap: 12px 30px; }
+/* a little stage that stays put while the stats scroll, lit like a photo backdrop. the
+   render brings its own floor shadow */
+.pf-side {
+  position: sticky; top: 0; align-self: start; padding: 40px 0 14px;
+  background: radial-gradient(ellipse 60% 45% at 50% 42%, rgba(255, 255, 255, 0.06), transparent 75%);
+}
+.pf-fig { position: relative; width: 100%; aspect-ratio: 0.95; --lgap: 6%; }
+/* a top three wreath round the figure, once it has shown up. sized off the width, a taller
+   box would otherwise push it out the sides. centred on the box so it rings the body, not the feet */
+.pf-fig.laurel:has(> :not([hidden]))::before,
+.pf-fig.laurel:has(> :not([hidden]))::after { content: ''; width: 49%; height: auto; top: 50%; bottom: auto; translate: 0 -50%; }
+/* the live one, sideways drags spin it and up and down still scrolls a phone */
+.pf-fig canvas { display: block; width: 100%; height: 100%; touch-action: pan-y; cursor: grab; animation: fade-in 0.4s ease-out; }
+.pf-fig canvas:active { cursor: grabbing; }
+.pf-head { padding-right: 40px; margin-bottom: 16px; }
+.pf-head :is(h1, h2) { margin: 0; font-size: 26px; }
+.pf-sub { margin-top: 4px; font-size: 13px; color: var(--muted); }
+.pf-sub b { color: var(--metal); }
+.pf-stats {
+  display: flex; flex-wrap: wrap; gap: 14px 30px; align-items: flex-end;
+  padding: 4px 0 20px; margin-bottom: 30px; border-bottom: 1px solid var(--border);
+}
+.pf-stat b { display: block; font-size: 18px; font-weight: 600; }
+.pf-stat span { font-size: 12px; color: var(--muted); }
+.pf-stat.rating b { font-family: var(--display); font-weight: 400; font-size: 32px; line-height: 1; color: var(--metal); }
+/* a rating's give or take, quiet beside the number it qualifies */
+.pm { color: var(--muted); font-family: Archivo, system-ui, sans-serif; font-weight: 400; font-size: 0.9em; margin-left: 4px; }
+.pf-stat.rating .pm { font-size: 14px; }
+
+.feints { margin-top: 22px; font-size: 12px; }
+.feint-head { display: flex; justify-content: space-between; color: var(--muted); margin-bottom: 5px; }
+.feint-head b { color: var(--text); font-weight: 600; }
+.fs-bar { display: flex; height: 8px; width: 100%; overflow: hidden; background: rgba(255,255,255,0.05); }
+.fs-bar span { display: block; height: 100%; }
+.fs-key { display: flex; justify-content: space-between; font-size: 11px; color: var(--muted); margin-top: 4px; }
+
+.similar { margin-top: 26px; }
+.similar-title { font-size: 12px; color: var(--muted); margin-bottom: 6px; }
+.sim-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; }
+.sim {
+  display: flex; flex-direction: column; align-items: center; gap: 1px; min-width: 0; padding: 6px 6px 10px;
+  background: none; border: 1px solid transparent;
+  color: var(--text); font: inherit; font-size: 12px; cursor: pointer;
+}
+.sim:hover, .sim:focus-visible { border-color: var(--border); background: rgba(191, 161, 115, 0.06); outline: none; }
+.sim .fig { width: 100%; height: 96px; margin: 6px 0; }
+.sim-name { max-width: 100%; font-weight: 600; font-size: 13px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.sim-delta { color: var(--accent); font-size: 11px; }
+
+/* these pages do not load css/main.css, so small-p is redefined here to match the homepage */
+.page-footer { position: relative; z-index: 1; max-width: 1400px; margin: 0 auto; padding: 10px 20px 30px; }
+.small-p { text-align: center; color: var(--muted); font-size: 12px; margin: 4px 0; }
+.small-p a { color: var(--accent); }
+
+/* highlights */
+.hl-group { margin-bottom: 36px; }
+.hl-group h3 { font-size: 15px; margin: 0 0 10px 0; color: var(--accent); font-weight: 600; }
+.hl-lead { margin-bottom: 8px; }
+.hl-row { display: flex; justify-content: space-between; gap: 12px; padding: 7px 0; border-bottom: 1px solid var(--border); font-size: 13px; }
+.hl-row .rank { color: var(--muted); white-space: nowrap; }
+.hl-row.sole { color: #f0d089; font-weight: 600; }
+.hl-row.sole .muted { color: #d8b877; }
+.hl-row.sole .rank { color: #d8b877; font-weight: 400; }
+.hl-row .crown { width: 15px; height: 10px; margin-right: 3px; vertical-align: -1px; color: var(--gold); }
+.hl-empty { font-size: 12px; color: var(--muted); }
+/* label then the picks, a tag each */
+.fav-row { display: grid; grid-template-columns: 72px minmax(0, 1fr); align-items: baseline; gap: 10px; margin-top: 10px; }
+.fav-row .cbar-title { margin: 0; }
+.fav-row > div { display: flex; flex-wrap: wrap; gap: 6px; }
+.fav { padding: 5px 10px; border: 1px solid var(--border); font-size: 13px; cursor: help; }
+
+/* combat share bars, plain flex so widths tween between players */
+.cbar-title { font-size: 12px; color: var(--muted); margin: 10px 0 5px; }
+.cbar { display: flex; height: 26px; background: rgba(255,255,255,0.05); overflow: hidden; }
+.cbar span {
+  display: flex; align-items: center; justify-content: center; overflow: hidden; white-space: nowrap;
+  font-size: 11px; font-weight: 700; color: rgba(0,0,0,0.9); transition: width 0.4s ease;
+}
+.ckey { display: flex; flex-wrap: wrap; gap: 4px 14px; margin-top: 6px; font-size: 11px; color: var(--muted); }
+.ckey i { display: inline-block; width: 9px; height: 9px; margin-right: 5px; vertical-align: -1px; }
+
+/* region rows, bar is hours relative to their main region */
+.reg-row { display: grid; grid-template-columns: 96px 1fr 46px 52px; align-items: center; gap: 10px; padding: 6px 0; border-bottom: 1px solid var(--border); font-size: 13px; }
+.reg-bar { height: 6px; background: rgba(255,255,255,0.05); }
+.reg-bar span { display: block; height: 100%; background: var(--accent); }
+.reg-row .muted, .reg-ping { text-align: right; }
+.ping-good { color: #7fc98f; }
+.ping-ok { color: #d8b877; }
+.ping-bad { color: #e07a6a; }
+
+.pf-foot { display: flex; justify-content: space-between; align-items: center; gap: 10px; margin-top: 18px; }
+.json-toggle { font-size: 11px; padding: 4px 8px; }
+#pfFootStart { display: flex; flex-wrap: wrap; gap: 10px; }
+#pfStyle { margin-bottom: 4px; }
+
+@media (prefers-reduced-motion: reduce) {
+  .bg-row { animation: none; }
+  .fig img, .pf-fig canvas, .laurel::before, .laurel::after { animation: none; }
+  .cbar span { transition: none; }
+}
+
+/* phone */
+@media (max-width: 780px) {
+  .pf { grid-template-columns: minmax(0, 1fr); }
+  .pf-side { position: static; padding-top: 10px; }
+  .pf-head :is(h1, h2) { font-size: 21px; }
+  .pf-stats { gap: 12px 22px; }
+  .pf-stat.rating b { font-size: 26px; }
+  .hl-row { flex-wrap: wrap; gap: 2px 10px; }
+  .hl-row .rank { font-size: 12px; }
+  .sim-grid { grid-template-columns: repeat(2, 1fr); }
+  .pf-foot .btn { flex: 1; padding: 10px; }
+  pre { font-size: 11px; }
+}
