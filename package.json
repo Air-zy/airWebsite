@@ -8,6 +8,7 @@
     "dev": "node --env-file=.env --max-old-space-size=8192 ./src/server.js"
   },
   "dependencies": {
+    "@resvg/resvg-js": "^2.6.2",
     "argon2": "^0.44.0",
     "clean-css": "^5.3.2",
     "compression": "^1.8.1",

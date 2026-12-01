@@ -144,8 +144,8 @@ module.exports = {
     vBreak: version(['js/breakdown.js']),
     // /roblox's own css and js. the page loads home's main.css and dither.js too, with v
     vRoblox: version(['roblox/roblox.css', 'roblox/roblox.js', 'roblox/figure.worker.js', 'roblox/figure/rig.json']),
-    // what /rowa2 and a player's page share. profile.js hands its own on to r6.js, so r6.js is in here as well
-    vRowa: version(['ROWA/rowa.css', 'ROWA/texture.js', 'ROWA/profile.js', 'ROWA/r6.js']),
+    // what /rowa2 and a player's page share. profile.js hands its own on to r6.js and playstyle.js, so they're in here as well
+    vRowa: version(['ROWA/rowa.css', 'ROWA/texture.js', 'ROWA/profile.js', 'ROWA/r6.js', 'ROWA/playstyle.js']),
     // the chess page's (chess.html loads analysis.js with it, analysis.js passes it on to the workers, the opening books
     // and the sounds). the engines' wasm stays out, a new cynical would make everyone download its 43 MB with a new
     // page, and the files the workers load by name (chess.js, rules.js, verityb.js) can't carry it
@@ -172,6 +172,8 @@ if (require.main === module) {
   a.ok(used.length, 'index.html lost its tokens');
   for (const page of rowa) for (const f of ['/ROWA/rowa.css?v=<!--#vRowa-->', '/ROWA/texture.js?v=<!--#vRowa-->', '/ROWA/profile.js?v=<!--#vRowa-->'])
     a.ok(page.includes(f), `a rowa page loads ${f}`);
+  // profile.js imports playstyle.js plainly, only the page's import map versions it
+  for (const page of rowa) a.ok(page.includes('"/ROWA/playstyle.js": "/ROWA/playstyle.js?v=<!--#vRowa-->"'), 'a rowa page maps playstyle.js to its ?v');
   a.ok(chess.includes('analysis.js?v=<!--#vChess-->'), 'the chess page loads its script versioned');
   // static sees the roblox folder before pagesRouter does, so /roblox 301s to /roblox/. a ./ path there only works because
   // of that, absolute ones work at either

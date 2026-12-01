@@ -83,6 +83,10 @@ module.exports = async (req, res) => {
   }
 };
 
+// the board best first, each row { id, rating, value } with value its save or null. the share card works
+// out playstyles from it
+module.exports.players = players;
+
 // where one player sits, null when they are not on the board or it is down. the rig route only
 // builds avatars for players on it
 module.exports.rankOf = async id => {

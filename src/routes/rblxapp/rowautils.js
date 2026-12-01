@@ -95,4 +95,7 @@ function getAsset(id) {
     return job;
 }
 
-module.exports = { rbxApiKey, assetKey, ENTRIES, BOARD, getPlrData, getThumb, getAsset, remember };
+// text going into html or svg, quotes included so it's safe in an attribute too
+const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
+
+module.exports = { rbxApiKey, assetKey, ENTRIES, BOARD, getPlrData, getThumb, getAsset, remember, esc };

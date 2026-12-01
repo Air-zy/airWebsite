@@ -5,6 +5,12 @@ Files in this repo that are not covered by the MIT license in LICENSE:
 - src/public/chess/pieces/               cburnett pieces, BSD, see its LICENSE
 - src/public/js/flower/nonflowers.js     Lingdong Huang's nonflowers, MIT, in its header
 - src/public/fonts/                      Bricolage Grotesque, SIL Open Font License, see OFL.txt
+- src/public/fonts/TwemojiCountryFlags.woff2
+                                         Twemoji flag art, CC-BY 4.0, subset by TalkJS (MIT),
+                                         see TwemojiCountryFlags-LICENSE.md
+- src/config/card/                       Archivo and Archivo Black, SIL Open Font License, see OFL.txt
+                                         and OFL-ArchivoBlack.txt. the share card's flags are Twemoji
+                                         (CC-BY 4.0), fetched when drawn
 - src/config/icons.svg                   Font Awesome 4.7 icons, SIL Open Font License
 - src/public/roblox/figure/, src/public/roblox/avatar.webp
                                          my Roblox avatar's body, face, clothes and accessories,

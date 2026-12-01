@@ -154,8 +154,17 @@ pre { white-space: pre-wrap; word-wrap: break-word; color: var(--text); font-siz
 /* the live one, sideways drags spin it and up and down still scrolls a phone */
 .pf-fig canvas { display: block; width: 100%; height: 100%; touch-action: pan-y; cursor: grab; animation: fade-in 0.4s ease-out; }
 .pf-fig canvas:active { cursor: grabbing; }
-.pf-head { padding-right: 40px; margin-bottom: 16px; }
+.pf-head { margin-bottom: 16px; }
 .pf-head :is(h1, h2) { margin: 0; font-size: 26px; }
+/* looks like the plain heading until you point at it */
+#pfName a { color: inherit; text-decoration: none; }
+#pfName a:hover, #pfName a:focus-visible { text-decoration: underline; text-decoration-thickness: 0.06em; text-underline-offset: 0.12em; }
+/* only flag characters come from this font, it's only fetched when one is on the page */
+@font-face {
+  font-family: 'Twemoji Country Flags'; src: url('/fonts/TwemojiCountryFlags.woff2') format('woff2'); font-display: swap;
+  unicode-range: U+1F1E6-1F1FF, U+1F3F4, U+E0062-E0063, U+E0065, U+E0067, U+E006C, U+E006E, U+E0073-E0074, U+E0077, U+E007F;
+}
+.pf-flag { margin-left: 0.3em; font-family: 'Twemoji Country Flags', sans-serif; font-size: 0.72em; vertical-align: 0.06em; }
 .pf-sub { margin-top: 4px; font-size: 13px; color: var(--muted); }
 .pf-sub b { color: var(--metal); }
 .pf-stats {

@@ -1,8 +1,9 @@
 const path = require('path');
 const { readFile } = require('fs').promises;
-const { getThumb } = require('../rowautils');
+const { getThumb, esc } = require('../rowautils');
 const { idtoname } = require('../rblxutils');
 const { playerSave } = require('../../api/rowa2/board.js');
+const cards = require('./rowaCard.js');
 
 // the page itself is public/ROWA/player.html, built into dist at boot like every other page. read once, the
 // build only changes with a restart. a failed read is dropped so the next visit tries again
@@ -42,9 +43,6 @@ module.exports = async (req, res, next) => {
     console.log('roblox fetch err', robloxRes.reason);
   }
 
-  const esc = s => String(s).replace(/[&<>"']/g, c =>
-    ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]
-  );
   const truncate = (s, n = 200) => (s.length > n ? s.slice(0, n - 1) + '…' : s);
 
   const title = displayName;
@@ -59,16 +57,29 @@ module.exports = async (req, res, next) => {
     ? `\n<script type="application/json" id="pfSave">${JSON.stringify({ value: rowaRes.value.value ?? null }).replace(/</g, '\\u003c')}</script>` : '';
 
   try {
-    let meta =
-      `<meta property="og:title" content="${esc(title)}">\n` +
-      `<meta name="description" content="${esc(desc)}">\n` +
-      `<meta property="og:description" content="${esc(desc)}">`;
+    let meta = `<meta property="og:title" content="${esc(title)}">`;
 
-    if (userThumbnail) {
-        meta += `\n<meta property="og:image" content="${esc(userThumbnail)}">`;
-        meta += `\n<meta name="twitter:image" content="${esc(userThumbnail)}">`;
-        meta += `\n<link rel="image_src" href="${esc(userThumbnail)}">`;
+    // a player with a save unfurls with their card, big, and no description since the card says it all. the ?v=
+    // is their rank, rating and record, so discord and cloudflare fetch a new one when those change (a new avatar
+    // or playstyle alone waits for the next one). anyone else keeps the headshot and the text. trust proxy is on,
+    // so req.protocol is the https the visitor used
+    if (cards.available && rowaRes.status === 'fulfilled' && rowaRes.value.value) {
+        const card = `${req.protocol}://${req.get('host')}/ROWA/${id}/card.png?v=${ranked ? `${ranked.rank}-${ranked.rating}` : 'u'}-${wins}-${loss}`;
+        meta += `\n<meta property="og:image" content="${esc(card)}">`;
+        meta += `\n<meta property="og:image:width" content="1200">`;
+        meta += `\n<meta property="og:image:height" content="630">`;
         meta += `\n<meta property="og:image:alt" content="${esc(title)}">`;
+        meta += `\n<meta name="twitter:card" content="summary_large_image">`;
+        meta += `\n<meta name="twitter:image" content="${esc(card)}">`;
+    } else {
+        meta += `\n<meta name="description" content="${esc(desc)}">`;
+        meta += `\n<meta property="og:description" content="${esc(desc)}">`;
+        if (userThumbnail) {
+            meta += `\n<meta property="og:image" content="${esc(userThumbnail)}">`;
+            meta += `\n<meta name="twitter:image" content="${esc(userThumbnail)}">`;
+            meta += `\n<link rel="image_src" href="${esc(userThumbnail)}">`;
+            meta += `\n<meta property="og:image:alt" content="${esc(title)}">`;
+        }
     }
 
     // the page's own title is a placeholder, theirs goes in its place and the preview tags after it

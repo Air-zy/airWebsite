@@ -3,6 +3,12 @@
 // with ?v=, and r6.js below gets the same one, so a changed r6.js comes with a changed url here too
 import Chart from 'https://cdn.jsdelivr.net/npm/chart.js@4.4.1/auto/+esm';
 import { decompress as zstdDecompress } from 'https://esm.sh/fzstd@0.1.1';
+// helpers, where they play from, combat stats and playstyles, shared with the server's share card.
+// the pages' import map adds the ?v
+import {
+  sum, mean, median, cap, clientPlace, statLabels, DEF_LABELS, ATK_LABELS, combatDmg, combatShares, feintCounts, feintRate, hasCombatData,
+  STYLE_TOP, STYLE_STATS, styleVecOf, styleAvg as styleAvgOf, buildStyles
+} from '/ROWA/playstyle.js';
 
 const V = new URL(import.meta.url).searchParams.get('v') || '';
 
@@ -54,32 +60,14 @@ function parseNum(v) {
   return s === '' ? NaN : Number(s);
 }
 
-const sum = a => a.reduce((s, x) => s + x, 0);
-const mean = a => a.length ? sum(a) / a.length : 0;
 // the chance the 400 curve gives a over b, the curve the game's rating solver fits
 const expected = (a, b) => 1 / (1 + 10 ** ((b - a) / 400));
 // where a new player's rating starts, and what the solver pulls it back toward
 const START = 1000;
 
-// plrStats slots 0-7, the datastore names. 0-3 are hits on this player, 4-7 are their hits
-const statLabels = ['Parried', 'Blocked', 'Dodged', 'DamageTaken', 'ParriedBy', 'BlockedBy', 'DodgedBy', 'DamageDealt'];
-// [i][0] is the event count and [i][1] the damage, damage is what every share is of
-const combatDmg = s => statLabels.map((_, i) => Array.isArray(s[i]) ? s[i][1] || 0 : 0);
-// 8 and 9 are basic and ability feints, attacks thrown are the 4-7 counts
-function feintCounts(s) {
-  if (!Array.isArray(s)) return { fb: 0, fa: 0, total: 0, attacks: 0 };
-  const fb = typeof s[8] === 'number' ? s[8] : 0;
-  const fa = typeof s[9] === 'number' ? s[9] : 0;
-  const attacks = sum([4, 5, 6, 7].map(i => Array.isArray(s[i]) ? s[i][0] || 0 : 0));
-  return { fb, fa, total: fb + fa, attacks };
-}
 const combatVec = p => statLabels.map(k => p.flatData[`plrStats.${k}.Pct`]);
 // the biggest single gap between two stat profiles
 const maxDelta = (a, b) => Math.max(...a.map((v, i) => Math.abs(v - b[i])));
-// what people read for the same slots
-const DEF_LABELS = ['Parried', 'Blocked', 'Dodged', 'Hits taken'];
-const ATK_LABELS = ['Got parried', 'Got blocked', 'Got dodged', 'Hits landed'];
-
 // saturated but a bit dark, so they read heavy rather than pastel
 const STAT_COLORS = ['#dcab3c', '#5697e6', '#52c47d', '#de4f4f'];
 
@@ -97,12 +85,8 @@ function flattenObject(obj, prefix = '') {
     
     if (key === 'plrStats' && Array.isArray(val)) {
       // 0-3 as a share of hits on them, 4-7 as a share of their hits
-      const dmg = combatDmg(val);
-      const totals = [sum(dmg.slice(0, 4)), sum(dmg.slice(4))];
-      statLabels.forEach((lbl, i) => {
-        const total = totals[i < 4 ? 0 : 1];
-        result[`plrStats.${lbl}.Pct`] = total ? dmg[i] / total * 100 : 0;
-      });
+      const shares = combatShares(val);
+      statLabels.forEach((lbl, i) => { result[`plrStats.${lbl}.Pct`] = shares[i]; });
       if (typeof val[8] === 'number') result['plrStats.FeintedBasic'] = val[8];
       if (typeof val[9] === 'number') result['plrStats.FeintedAbility'] = val[9];
     } else if (typeof val === 'number' || (typeof val === 'string' && isFinite(parseNum(val)))) {
@@ -204,12 +188,6 @@ function ratingError(log, rating) {
 console.assert(ratingError({ carried: 0, carriedWeight: 0, fights: Array(20).fill({ weight: 127, oppFights: 99, handicap: 0, oppRating: 1000 }) },
   1000 - 400 * Math.log10(1 / 21)) === 178, 'rating error broke');
 
-function median(arr) {
-  if (!arr.length) return 0;
-  const s = [...arr].sort((a, b) => a - b);
-  const mid = Math.floor(s.length / 2);
-  return s.length % 2 !== 0 ? s[mid] : (s[mid - 1] + s[mid]) / 2;
-}
 
 // a save as the pages read it. rating is the board's number, null for anyone off the board: the save
 // only holds the fight log the game solves it from. rank stays null until loadBoard puts them on it
@@ -222,7 +200,7 @@ function makePlayer(id, rating, value) {
 
   const meta = v.meta || {};
   const clientInfo = meta.clientInfo || 'Unknown, Unknown';
-  const os = clientInfo.split(',')[0].trim();
+  const { os, country, flag } = clientPlace(clientInfo);
   const playtimeHrs = (meta.totalPlaytime || 0) / 3600;
 
   const regions = Object.entries(meta.regionsData || {}).map(([r, d]) => ({ r, t: d.playTime || 0, ping: d.ping || 0 }));
@@ -249,7 +227,7 @@ function makePlayer(id, rating, value) {
     if (alt) primaryRegion = alt.r;
   }
 
-  const hasValidCombatData = Array.isArray(v.plrStats) && v.plrStats.flat().some(x => x > 0);
+  const hasValidCombatData = hasCombatData(v.plrStats);
 
   const flatData = flattenObject(v);
   if (rating != null) flatData.rating = rating;
@@ -257,12 +235,11 @@ function makePlayer(id, rating, value) {
   flatData._calcTotalGames = games;
   if (weightedPing > 0) flatData._calcWeightedPing = weightedPing;
 
-  // raw FeintedBasic/FeintedAbility track games played at r=0.99, so on their own
-  // they rank playtime. per 100 attacks thrown drops that correlation to 0.04.
-  // under 50 attacks the rate is noise
+  // per 100 attacks thrown, see feintRate
   const feints = feintCounts(v.plrStats);
-  if (feints.total && feints.attacks >= 50) {
-    flatData._calcFeintRate = feints.total / feints.attacks * 100;
+  const rate = feintRate(v.plrStats);
+  if (rate !== undefined) {
+    flatData._calcFeintRate = rate;
     flatData._calcFeintBasicPct = feints.fb / feints.total * 100;
   }
 
@@ -275,7 +252,7 @@ function makePlayer(id, rating, value) {
   if (err) flatData._calcRatingError = err;
 
   return {
-    id, rank: null, rating, winrate, wins, loss, clientInfo, os, primaryRegion, weightedPing, playtimeHrs, hasValidCombatData,
+    id, rank: null, rating, winrate, wins, loss, clientInfo, os, country, flag, primaryRegion, weightedPing, playtimeHrs, hasValidCombatData,
     dmg: Array.isArray(v.plrStats) ? combatDmg(v.plrStats) : null, feints,
     decodedSlots: decodeBuffer(v.slots),
     decodedFlags: decodeBitSet(v.flags),
@@ -292,7 +269,7 @@ async function loadBoard() {
   for (const { id, rating, value } of await res.json()) players.push(makePlayer(id, rating, value));
   players.forEach((p, i) => { p.rank = i + 1; byId.set(p.id, p); });
   synthesizeMissingData();
-  styles = buildStyles();
+  styles = buildStyles(players, styleVec);
 }
 
 function synthesizeMissingData() {
@@ -808,7 +785,7 @@ function renderProfileHead(p) {
   // off the board the game still has a rating for them, it just isn't listed until enough rated
   // fights. a save with no log at all predates ratings (version 53) and they haven't been back since
   const fights = p.log?.results || 0;
-  $('pfSub').innerHTML = rank ? `<b>${ordinal(rank)}</b> of ${players.length} ranked players`
+  $('pfSub').innerHTML = rank ? `Ranked <b>${ordinal(rank)}</b>`
     : !p.raw.rating ? 'Not on the ranked board, last played before ratings came in'
     : fights ? `Not on the ranked board yet, ${fights} rated ${fights === 1 ? 'fight' : 'fights'} so far`
     : 'Not on the ranked board yet, no rated fights so far';
@@ -907,100 +884,13 @@ const CROWN = '<svg class="crown" viewBox="0 0 34 22" aria-hidden="true"><path f
 // "UnitedStates" or "bloodChain" from the game into words, anything but letters and digits dropped first
 const words = s => String(s || '').replace(/\W/g, '').replace(/^./, c => c.toUpperCase()).replace(/([a-z])([A-Z])/g, '$1 $2');
 
-// ---- playstyles: the top 16 cut in half twice, each time on the combat stat they differ on most ----
-const STYLE_TOP = 16;
-// the same numbers "fights most like" matches on. everyone else is sorted by the same cut-offs
-const STYLE_STATS = [...DEF_LABELS, ...ATK_LABELS, 'Feints'];
-// what each side of a cut reads as, low then high
-const STYLE_WORDS = [
-  ['parries little', 'parries a lot'], ['rarely blocks', 'blocks a lot'], ['rarely dodges', 'dodges a lot'],
-  ['takes few hits', 'takes a lot of hits'], ['rarely gets parried', 'gets parried a lot'], ['rarely gets blocked', 'gets blocked a lot'],
-  ['rarely gets dodged', 'gets dodged a lot'], ['lands few clean hits', 'lands a lot of clean hits'], ['rarely feints', 'feints a lot']
-];
-// the cuts move with the data, so a group is named for what it does rather than which cut made it.
-// a signature is +1 for high, -1 for low, keyed by STYLE_STATS index
-const ARCHETYPES = {
-  Duelist: { 0: 1, 3: -1 },        // parries, rarely gets hit
-  Phantom: { 2: 1, 3: -1 },        // dodges, rarely gets hit
-  Bulwark: { 1: 1, 3: -1 },        // blocks, rarely gets hit
-  Striker: { 7: 1, 3: -1 },        // lands clean and stays clean
-  Brawler: { 3: 1, 7: 1 },         // trades hits
-  Juggernaut: { 3: 1, 7: -1 },     // eats hits and keeps coming
-  Trickster: { 8: 1 },             // feints
-  Berserker: { 4: 1, 5: 1, 6: 1 }  // swings into guards
-};
-const styleVec = p => p.hasValidCombatData ? [...combatVec(p), p.flatData._calcFeintRate] : null;
-const styleFmt = (i, v) => i === 8 ? `${v.toFixed(1)} per 100 attacks` : `${v.toFixed(1)}%`;
-// one stat across a list, skipping anyone without a number for it
-const styleCol = (list, i) => list.map(p => styleVec(p)[i]).filter(x => x != null);
-const styleAvg = list => STYLE_STATS.map((_, i) => mean(styleCol(list, i)));
+// ---- playstyles, worked out in playstyle.js ----
+const styleVec = p => styleVecOf(p.raw.plrStats);
+const styleAvg = list => styleAvgOf(list, styleVec);
 // loadBoard works it out once the board is in. null on a board too small to split
 let styles = null;
 // the playstyle group a player falls in, undefined when there is none
 const styleOf = p => styles?.groups[styles.groupOf(p)];
-
-// each group's average against the whole ranked field in standard deviations, then the
-// best scoring archetype and group pair takes its name, again until all four are named
-function nameGroups(pool, groupOf) {
-  const mu = styleAvg(pool);
-  const sd = STYLE_STATS.map((_, i) => Math.sqrt(mean(styleCol(pool, i).map(x => (x - mu[i]) ** 2))) || 1);
-  const z = [0, 1, 2, 3].map(g => styleAvg(pool.filter(p => groupOf(p) === g)).map((x, i) => (x - mu[i]) / sd[i]));
-
-  const pairs = [];
-  for (const [name, sig] of Object.entries(ARCHETYPES)) {
-    const keys = Object.keys(sig);
-    z.forEach((zg, g) => pairs.push({ name, g, score: keys.reduce((s, k) => s + sig[k] * zg[k], 0) / keys.length }));
-  }
-  const names = [], used = new Set();
-  for (const { name, g } of pairs.sort((a, b) => b.score - a.score)) {
-    if (names[g] || used.has(name)) continue;
-    names[g] = name;
-    used.add(name);
-  }
-  return names;
-}
-
-function buildStyles() {
-  const pool = players.filter(styleVec);
-  const top = pool.slice(0, STYLE_TOP);
-  if (top.length < STYLE_TOP) return null;
-
-  // the stat this list spreads furthest on, cut at its median so each side keeps half
-  const cut = (list, skip) => {
-    const spread = i => {
-      const v = list.map(p => styleVec(p)[i]);
-      const m = mean(v);
-      return sum(v.map(x => (x - m) ** 2));
-    };
-    const i = STYLE_STATS.map((_, i) => i).filter(i => i !== skip && list.every(p => styleVec(p)[i] != null))
-      .sort((x, y) => spread(y) - spread(x))[0];
-    return { i, at: median(list.map(p => styleVec(p)[i])) };
-  };
-  const root = cut(top);
-  const kids = [0, 1].map(side => cut(top.filter(p => (styleVec(p)[root.i] >= root.at) === !!side), root.i));
-
-  // -1 when a cut lands on a stat this player has no number for
-  const groupOf = p => {
-    const v = styleVec(p);
-    if (v?.[root.i] == null) return -1;
-    const side = +(v[root.i] >= root.at), kid = kids[side];
-    return v[kid.i] == null ? -1 : side * 2 + +(v[kid.i] >= kid.at);
-  };
-  // "takes few hits (under 53.5%)"
-  const trait = (i, hi, at) => `${STYLE_WORDS[i][hi]} (${hi ? `${styleFmt(i, at)} or more` : `under ${styleFmt(i, at)}`})`;
-  const names = nameGroups(pool, groupOf);
-  const groups = [0, 1, 2, 3].map(g => {
-    const s = g >> 1, hi = g & 1, kid = kids[s];
-    return {
-      title: names[g],
-      traits: `${STYLE_WORDS[root.i][s]}, ${STYLE_WORDS[kid.i][hi]}`,
-      rule: cap(`${trait(root.i, s, root.at)}, ${trait(kid.i, hi, kid.at)}`),
-      top: top.filter(p => groupOf(p) === g),
-      members: players.filter(p => groupOf(p) === g)
-    };
-  });
-  return { root, kids, groupOf, groups };
-}
 
 function renderStyleLine(p) {
   const el = $('pfStyle');
@@ -1013,7 +903,6 @@ function renderStyleLine(p) {
 }
 
 const TIERS = ['common', 'rare', 'ultimate'];
-const cap = s => s[0].toUpperCase() + s.slice(1);
 
 // card names come off the game's registry on github, through the server's cache
 let cardInfo = {};
@@ -1105,14 +994,18 @@ const $ = id => document.getElementById(id);
 // the figure on the left and the stats beside it. the rating chart and the combat bars sit outside
 // #pfHighlights on purpose: that gets its innerHTML replaced on every open, which would reset the
 // chart and stop the bars sliding to the next player. #pfHeadMore, #pfMore and #pfFootStart are each page's own
-const profileHtml = heading => `<div class="pf" id="pf">
-    <div class="pf-side"><span class="fig pf-fig"><img id="pfFigure" alt="" hidden><canvas id="pfSpin" role="img" hidden></canvas></span></div>
-    <div class="pf-main">
-      <div class="pf-head">
+// on a page of its own the name is an h1 on the stage above the figure, in the popup an h2 beside it
+const profileHtml = page => {
+  const heading = page ? 'h1' : 'h2';
+  const head = `<div class="pf-head">
         <${heading} id="pfName"></${heading}>
         <div id="pfSub" class="pf-sub"></div>
         <div id="pfHeadMore"></div>
-      </div>
+      </div>`;
+  return `<div class="pf" id="pf">
+    <div class="pf-side">${page ? head : ''}<span class="fig pf-fig"><img id="pfFigure" alt="" hidden><canvas id="pfSpin" role="img" hidden></canvas></span></div>
+    <div class="pf-main">
+      ${page ? '' : head}
       <div id="pfStats" class="pf-stats"></div>
       <div id="pfRating" class="hl-group" hidden>
         <h3>Rating</h3>
@@ -1142,10 +1035,11 @@ const profileHtml = heading => `<div class="pf" id="pf">
       </div>
     </div>
   </div>`;
+};
 
-// puts an empty profile into host, heading is the name's tag: h1 on a page of its own, h2 in the popup
-function mountProfile(host, heading = 'h2') {
-  host.innerHTML = profileHtml(heading);
+// puts an empty profile into host, page is true on a page of its own and false in the popup
+function mountProfile(host, { page = false } = {}) {
+  host.innerHTML = profileHtml(page);
   $('pfJsonToggle').addEventListener('click', e => {
     const pre = $('pfJson');
     pre.hidden = !pre.hidden;
@@ -1158,7 +1052,19 @@ let current = null;
 
 function renderProfile(p) {
   current = p;
-  $('pfName').textContent = playerLabel(p.id);
+  // the name opens their roblox profile in a new tab. data-uid so applyNames swaps in the name if it lands late
+  $('pfName').innerHTML = `<a href="https://www.roblox.com/users/${p.id}/profile" target="_blank" rel="noopener" data-uid="${p.id}"></a>`;
+  $('pfName').firstChild.textContent = playerLabel(p.id);
+  // windows has no flag emoji of its own, so .pf-flag brings a font for them
+  if (p.flag) {
+    const f = document.createElement('span');
+    f.className = 'pf-flag';
+    f.setAttribute('role', 'img');
+    f.setAttribute('aria-label', words(p.country) || 'their country');
+    f.title = words(p.country);
+    f.textContent = p.flag;
+    $('pfName').append(f);
+  }
   renderProfileHead(p);
   renderRating(p);
   $('pfHighlights').innerHTML = buildHighlights(p);

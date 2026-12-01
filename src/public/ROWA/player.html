@@ -9,6 +9,9 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wght@400..700&family=Archivo+Black&display=swap">
 <link rel="stylesheet" href="/ROWA/rowa.css?v=<!--#vRowa-->">
+<!-- profile.js imports /ROWA/playstyle.js plainly, this gives it the ?v. a browser without import maps gets it unversioned -->
+<script type="importmap">{ "imports": { "/ROWA/playstyle.js": "/ROWA/playstyle.js?v=<!--#vRowa-->" } }</script>
+<link rel="modulepreload" href="/ROWA/playstyle.js?v=<!--#vRowa-->">
 <style>
   /* the profile from /rowa2's popup, given the whole page. it sits on the texture with a hairline
      under the wordmark, the way the board's tools do */
@@ -19,7 +22,10 @@
   .top .small a { color: var(--accent); }
   .pf-side { top: 20px; }
   /* the name in the display face, on a profile and on the page that says there is none */
-  :is(.pf-head, .gone) h1 { font-family: var(--display); font-weight: 400; font-size: clamp(34px, 4.4vw, 54px); line-height: 1; letter-spacing: 0.01em; overflow-wrap: anywhere; }
+  :is(.pf-head, .gone) h1 { font-family: var(--display); font-weight: 400; font-size: clamp(28px, 3vw, 38px); line-height: 1; letter-spacing: 0.01em; overflow-wrap: anywhere; }
+  /* here the name sits on the stage above the figure, no close button to keep clear of */
+  .pf-side { padding-top: 0; }
+  .pf-side .pf-head { margin-bottom: 0; }
   #pfHeadMore .pf-sub { margin-top: 2px; }
   .gone { max-width: 62ch; font-size: 16px; line-height: 1.55; color: var(--muted); }
   .gone h1 { margin: 0 0 14px; color: var(--text); }
@@ -56,7 +62,7 @@
     .page { padding: 16px 16px 24px; }
     .top { margin-bottom: 14px; }
     .mark { font-size: 24px; }
-    .pf-head h1 { font-size: 32px; }
+    .pf-head h1 { font-size: 26px; }
     .kb { grid-auto-flow: row; grid-template-rows: none; }
   }
 </style>
@@ -94,9 +100,9 @@
   const id = location.pathname.split('/').filter(Boolean).pop() || '';
 
   // ---- keybinds ----
-  // the save's order, one [key, key] pair each. the last four have no names anywhere the site can read
+  // the save's order, one [key, key] pair each. the last four are Emote, SideWep, Drop and ShiftLock in the game
   const ACTIONS = ['Sprint', 'Parry', 'Dash', 'Feint', 'Slide', 'Heavy', 'Light', 'Ability',
-    ...Array.from({ length: 10 }, (_, i) => `Hotbar ${i + 1}`), ...[19, 20, 21, 22].map(n => `Slot ${n}`)];
+    ...Array.from({ length: 10 }, (_, i) => `Hotbar ${i + 1}`), 'Emote', 'Side weapon', 'Drop', 'Shift lock'];
 
   // roblox KeyCode values, which follow SDL's. 0 to 2 are the mouse buttons, saved as their UserInputType
   const KEYS = {
@@ -228,7 +234,8 @@
 
     const p = ranked || makePlayer(id, null, raw);
     await named;   // otherwise the heading says the raw id for a moment
-    mountProfile(host, 'h1');
+    // the name, rank and last seen go on top of the figure instead of beside it
+    mountProfile(host, { page: true });
     renderProfile(p);
 
     const seen = seenLine(p);

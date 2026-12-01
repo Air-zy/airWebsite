@@ -11,6 +11,9 @@
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wght@400..700&family=Archivo+Black&display=swap">
 <!-- the palette, the texture and the profile, shared with a player's own page -->
 <link rel="stylesheet" href="/ROWA/rowa.css?v=<!--#vRowa-->">
+<!-- profile.js imports /ROWA/playstyle.js plainly, this gives it the ?v. a browser without import maps gets it unversioned -->
+<script type="importmap">{ "imports": { "/ROWA/playstyle.js": "/ROWA/playstyle.js?v=<!--#vRowa-->" } }</script>
+<link rel="modulepreload" href="/ROWA/playstyle.js?v=<!--#vRowa-->">
 <style>
   /* content sits above the texture */
   .wrap { position: relative; z-index: 1; }
@@ -144,6 +147,8 @@
   }
   .close svg { width: 24px; height: 24px; }
   .close:hover { color: var(--text); }
+  /* the name keeps clear of the close button */
+  #pfHost .pf-head { padding-right: 40px; }
 
   /* rating slider and combat stats */
   .slider-container { margin-bottom: 20px; }
@@ -194,7 +199,7 @@
   .hero-top { display: flex; justify-content: space-between; align-items: flex-end; gap: 20px 32px; flex-wrap: wrap; }
   .wordmark {
     font-family: var(--display); font-weight: 400; margin: 0;
-    font-size: clamp(52px, 8vw, 96px); line-height: 0.9; letter-spacing: 0.01em;
+    font-size: clamp(40px, 5.5vw, 64px); line-height: 0.9; letter-spacing: 0.01em;
   }
   .hero-sub { margin: 10px 0 0; color: var(--muted); font-size: 14px; }
 
@@ -529,7 +534,7 @@
       <div class="hero-top">
         <div>
           <h1 class="wordmark">ROWA 2</h1>
-          <p class="hero-sub" id="heroSub">The ranked board, pulled straight from the game.</p>
+          <p class="hero-sub">Ranked Leaderboard Live</p>
         </div>
         <div class="finder">
           <div class="finder-rim">
@@ -545,7 +550,7 @@
       <div class="topbar">
         <div>
           <h2>Leaderboard</h2>
-          <div class="small">Click a player for their full profile. Bars grow from 1000, where new players start, so a bar going down is a player under it. The I on each bar is the give or take, how sure the game is of that rating.</div>
+          <div class="small">Click a player for their profile. Bars start at 1000, the I is the give or take.</div>
         </div>
       </div>
       <div id="lbWrap"><div class="small muted" style="padding: 10px;">Loading…</div></div>
@@ -1077,8 +1082,6 @@
       // before the chapters render, they lay out off their own widths
       document.querySelector('.wrap').classList.add('ready');
       renderBoard();
-      document.getElementById('heroSub').textContent =
-        `The ROWA 2 ranked board, ${players.length} players so far, pulled straight from the game.`;
       renderWhoPlays();
       renderSpread();
       renderStyles();
@@ -1123,8 +1126,7 @@
       </div>`).join('');
 
     document.getElementById('platformBars').innerHTML = bars(tally(p => p.os.replace(/[^\w ]/g, '')));
-    // clientInfo reads "Windows, UnitedStates / flag"
-    const countries = tally(p => words(p.clientInfo.split(',')[1]?.split('/')[0]));
+    const countries = tally(p => words(p.country));
     const other = countries.slice(7).reduce((s, [, n]) => s + n, 0);
     document.getElementById('countryBars').innerHTML = bars(other ? [...countries.slice(0, 7), ['Other', other]] : countries);
   }
