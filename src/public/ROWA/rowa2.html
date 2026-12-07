@@ -694,7 +694,7 @@
   import {
     Chart, players, byId, current, mountProfile, renderProfile, stopFigure, loadBoard,
     playerLabel, applyNames, loadNames, headshots, onceVisible, fillWhenNear, fillFigures, playerTile,
-    tok, sum, mean, median, expected, START, daysAgo,
+    tok, sum, mean, median, expected, START, daysAgo, headToHead,
     statLabels, combatVec, maxDelta, DEF_LABELS, ATK_LABELS, STAT_COLORS, SPLIT_KEY, fillCombatBar,
     pm, quarter, ordinal, isUnknownSeg, CROWN, words, cap,
     TIERS, cardsReady, LOADOUTS, loadoutShares, styles, styleOf, styleAvg, STYLE_TOP, STYLE_STATS
@@ -1277,17 +1277,6 @@
   ];
   let vsPair = [];
   const vsInputs = ['vsA', 'vsB'].map(id => document.getElementById(id));
-
-  // their fights against each other, off both logs. a kill sits in the winner's log as a win and in
-  // the loser's as a loss at the same second, so a fight is one time and one winner, from a's side.
-  // either log can still hold one the other dropped
-  function headToHead(a, b) {
-    const fights = new Map();
-    for (const r of a.log?.fights || []) if (r.opp === b.id) fights.set(`${r.time}:${r.win}`, r.win);
-    for (const r of b.log?.fights || []) if (r.opp === a.id) fights.set(`${r.time}:${!r.win}`, !r.win);
-    const aWon = [...fights.values()].filter(Boolean).length;
-    return [aWon, fights.size - aWon];
-  }
 
   function renderVersus() {
     if (vsPair.length < 2) return;

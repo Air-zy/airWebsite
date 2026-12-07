@@ -20,6 +20,19 @@ const byId = new Map();
 const nowSecs = Math.floor(Date.now() / 1000);
 const DAY = 86400;
 const daysAgo = t => Math.max(0, Math.floor((nowSecs - t) / DAY));
+// a ping's colour, the same cut everywhere one is shown
+const pingClass = ms => ms <= 80 ? 'ping-good' : ms <= 150 ? 'ping-ok' : 'ping-bad';
+// their fights against each other, off both logs. a kill sits in the winner's log as a win and in
+// the loser's as a loss at the same second, so a fight is one time and one winner, from a's side.
+// either log can still hold one the other dropped. [a's wins, b's wins, the fights newest first as { time, aWon }]
+function headToHead(a, b) {
+  const fights = new Map();
+  for (const r of a.log?.fights || []) if (r.opp === b.id) fights.set(`${r.time}:${r.win}`, { time: r.time, aWon: r.win });
+  for (const r of b.log?.fights || []) if (r.opp === a.id) fights.set(`${r.time}:${!r.win}`, { time: r.time, aWon: !r.win });
+  const list = [...fights.values()].sort((x, y) => y.time - x.time);
+  const aWon = list.filter(f => f.aWon).length;
+  return [aWon, list.length - aWon, list];
+}
 
 // charts read the same tokens as the css
 const rootStyle = getComputedStyle(document.documentElement);
@@ -581,7 +594,6 @@ function regionTable(p) {
 
   if (!rows.length && !where) return '';
   const most = rows[0]?.hrs || 1;
-  const pingClass = ms => ms <= 80 ? 'ping-good' : ms <= 150 ? 'ping-ok' : 'ping-bad';
 
   return `<div class="hl-group"><h3>Regions</h3>${where && `<div class="small hl-lead">${cap(where)}</div>`}${rows.map(r => `
     <div class="reg-row">
@@ -1044,7 +1056,7 @@ export {
   // names, faces and figures
   playerLabel, applyNames, loadNames, headshots, onceVisible, fillWhenNear, fillFigures, playerTile,
   // numbers
-  tok, sum, mean, median, expected, START, daysAgo,
+  tok, sum, mean, median, expected, START, daysAgo, pingClass, headToHead,
   statLabels, combatVec, maxDelta, DEF_LABELS, ATK_LABELS, STAT_COLORS, SPLIT_KEY, fillCombatBar,
   pm, quarter, ordinal, isUnknownSeg, CROWN, words, cap,
   // what people run and how they fight

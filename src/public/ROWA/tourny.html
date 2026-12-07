@@ -27,24 +27,24 @@
   .finding b { color: var(--text); font-weight: 600; }
   .note { margin-top: 10px; }
   .controls { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; margin: -8px 0 22px; }
+  .controls .controls { margin: 0; }
 
-  /* a face, a name and a number, the row the follow list on a player's page uses */
+  /* a face, a name and a number, the row the follow list on a player's page uses. a click on one does something */
   .pl {
     display: grid; grid-template-columns: 26px minmax(0, 1fr) auto; align-items: center; gap: 10px;
     padding: 6px 0; border: 0; border-bottom: 1px solid var(--border); background: none;
-    color: var(--text); font: inherit; font-size: 13px; text-align: left;
+    color: var(--text); font: inherit; font-size: 13px; text-align: left; cursor: pointer;
   }
+  .pl:hover .nm, .pl:focus-visible .nm { color: var(--gold); }
+  .pl:focus-visible { outline: none; }
   .face { width: 26px; height: 26px; border-radius: 50%; overflow: hidden; background: var(--panel); }
-  .face img { display: block; width: 100%; height: 100%; animation: fade-in 0.4s ease-out; }
-  /* already loaded once, a redraw shouldn't fade it in again */
-  .face img.seen { animation: none; }
+  .face img { display: block; width: 100%; height: 100%; }
+  /* a face already loaded once goes in without data-face, so a redraw doesn't fade it in again */
+  .face img[data-face] { animation: fade-in 0.4s ease-out; }
   .nm { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 
   /* who's in, everyone on the board. one out fades back, a click puts them back in */
   .roster { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); column-gap: 28px; }
-  .roster .pl { cursor: pointer; }
-  .roster .pl:hover .nm, .roster .pl:focus-visible .nm { color: var(--gold); }
-  .roster .pl:focus-visible { outline: none; }
   .roster .pl[aria-pressed="false"] { color: var(--muted); }
   .roster .pl[aria-pressed="false"] .face { opacity: 0.3; filter: grayscale(1); }
 
@@ -75,10 +75,9 @@
   .team h3 { display: flex; justify-content: space-between; align-items: baseline; gap: 10px; margin: 0 0 6px; font-family: var(--display); font-weight: 400; font-size: 24px; letter-spacing: 0.01em; }
   .team h3 span { font-size: 16px; color: var(--accent); }
   /* a team row: the player, a click picks them to swap, and their pin */
-  .tm { display: grid; grid-template-columns: minmax(0, 1fr) 30px; align-items: center; border-bottom: 1px solid var(--border); }
-  .tm .pl { width: 100%; padding: 6px 4px; border-bottom: 0; cursor: pointer; }
-  .tm .pl:hover .nm, .tm .pl:focus-visible .nm, .tm.sel .nm { color: var(--gold); }
-  .tm .pl:focus-visible { outline: none; }
+  .tm { position: relative; display: grid; grid-template-columns: minmax(0, 1fr) 30px; align-items: center; border-bottom: 1px solid var(--border); user-select: none; }
+  .tm .pl { width: 100%; padding: 6px 4px; border-bottom: 0; }
+  .tm.sel .nm, .tm.lean .nm { color: var(--gold); }
   .tm.sel { background: rgba(191, 161, 115, 0.12); }
   .pin { display: grid; place-items: center; width: 30px; height: 30px; padding: 0; border: 0; background: none; color: var(--muted); opacity: 0.35; cursor: pointer; }
   .pin:hover, .pin:focus-visible { opacity: 1; }
@@ -88,11 +87,9 @@
   /* dragging with a mouse. the row lifts off as a copy under the pointer: a touch bigger, a deeper shadow,
      tipped the way it's going. what a drop would do shows before it happens: the player it would swap with
      leans toward it, a team it would join opens a gap where it would sit */
-  .tm { position: relative; user-select: none; }
   .tm.lifted { opacity: 0.3; }
   .teams.live .tm { transition: transform 0.2s ease, background-color 0.2s ease; }
   .tm.lean { transform: translate(var(--lx), var(--ly)); background: rgba(191, 161, 115, 0.14); }
-  .tm.lean .nm { color: var(--gold); }
   .tm.shift { transform: translateY(var(--row)); }
   .team.drop h3 { color: var(--gold); }
   .ghost-at { position: fixed; left: 0; top: 0; z-index: 50; pointer-events: none; }
@@ -107,9 +104,9 @@
   /* single elimination, a column a round. every match sits halfway between the two it comes from */
   .bracket { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(200px, 1fr); gap: 0 26px; overflow-x: auto; padding: 0 26px 8px 0; }
   .round { display: flex; flex-direction: column; }
-  .round h3 { margin: 0 0 10px; font-size: 13px; font-weight: 600; color: var(--accent); }
+  .round h3, .when h3 { margin: 0 0 10px; font-size: 13px; font-weight: 600; color: var(--accent); }
   .matches { flex: 1; display: flex; flex-direction: column; justify-content: space-around; gap: 10px; }
-  .m { border: 1px solid var(--border); background: var(--panel); }
+  .m { position: relative; border: 1px solid var(--border); background: var(--panel); }
   .mp { display: grid; grid-template-columns: 20px minmax(0, 1fr) auto; align-items: center; gap: 8px; padding: 5px 8px; font-size: 13px; }
   .mp + .mp { border-top: 1px solid var(--border); }
   .mp .seed { font-size: 11px; color: var(--muted); text-align: right; }
@@ -118,7 +115,6 @@
   .mp.bye, .mp.likely .nm, .mp.lost .nm { color: var(--muted); }
   /* a match with both players known takes a click on who won */
   button.mp { width: 100%; border: 0; background: none; color: inherit; font: inherit; font-size: 13px; text-align: left; cursor: pointer; }
-  button.mp + button.mp { border-top: 1px solid var(--border); }
   button.mp:hover .nm, button.mp:focus-visible .nm { color: var(--gold); }
   button.mp:focus-visible { outline: none; background: rgba(191, 161, 115, 0.08); }
   .mp.won .nm { color: var(--gold); font-weight: 600; }
@@ -133,14 +129,11 @@
   /* when they play: a column an hour and a column a day, how many of them have fought then. the best is gold
      over the rest in the context grey, as on /rowa2 */
   .when { display: grid; grid-template-columns: minmax(0, 3fr) minmax(0, 1fr); gap: 24px 40px; max-width: 900px; }
-  .when h3 { margin: 0 0 10px; font-size: 13px; font-weight: 600; color: var(--accent); }
   .cols { display: flex; align-items: flex-end; gap: 2px; height: 96px; border-bottom: 1px solid var(--border); }
   .col { position: relative; flex: 1; display: flex; align-items: flex-end; justify-content: center; height: 100%; padding: 0; border: 0; background: none; color: var(--text); font: inherit; cursor: pointer; }
   .col.sel i { box-shadow: 0 0 0 1px var(--bg), 0 0 0 2px var(--text); }
   .col:focus-visible { outline: none; }
   .col:focus-visible i { box-shadow: 0 0 0 1px var(--bg), 0 0 0 2px var(--accent); }
-  .when-who { max-width: 900px; margin-top: 18px; font-size: 14px; line-height: 1.6; color: var(--muted); }
-  .when-who b { color: var(--text); font-weight: 600; }
   .col i { display: block; width: min(24px, 100%); height: var(--h); background: var(--context); border-radius: 4px 4px 0 0; }
   .col.best i { background: var(--gold); }
   .col b { position: absolute; bottom: calc(var(--h) + 4px); font-size: 11px; font-weight: 600; }
@@ -153,10 +146,11 @@
   .col.tip-r:hover::after { left: auto; right: 0; transform: none; }
   .ticks { display: flex; gap: 2px; margin-top: 5px; }
   .ticks span { flex: 1; min-width: 0; font-size: 10px; color: var(--muted); text-align: center; white-space: nowrap; }
+  .when-who { max-width: 900px; margin-top: 18px; font-size: 14px; line-height: 1.6; color: var(--muted); }
+  .when-who b { color: var(--text); font-weight: 600; }
 
   /* a match opens for more: an i in the gap to its right, so the box keeps its two lines. the tap area is
      wider than the dot */
-  .m { position: relative; }
   .m-open {
     position: absolute; left: calc(100% + 4px); top: 50%; translate: 0 -50%; display: grid; place-items: center;
     width: 18px; height: 18px; padding: 0; border: 0; background: none;
@@ -181,7 +175,6 @@
   .md-p .face { width: 56px; height: 56px; margin-bottom: 4px; }
   .md-p .nm { max-width: 100%; font-size: 16px; font-weight: 600; }
   .md-p:hover .nm { color: var(--gold); }
-  .md-p .small { font-size: 12px; }
   .md-odds { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 12px; margin: 18px 0 4px; }
   .md-odds b { font-family: var(--display); font-weight: 400; font-size: 26px; line-height: 1; }
   .md-split { display: flex; gap: 2px; height: 10px; }
@@ -244,7 +237,7 @@
           <button type="button" data-format="teams" aria-pressed="true">Teams</button>
           <button type="button" data-format="elim" aria-pressed="false">Elimination</button>
         </div>
-        <span id="teamControls" class="controls" style="margin: 0">
+        <span id="teamControls" class="controls">
           <span class="stepper">
             <button type="button" id="fewer" aria-label="Fewer teams">−</button>
             <output id="teamCount"></output>
@@ -253,7 +246,7 @@
           <button type="button" class="btn" id="reshuffle">Another split</button>
           <button type="button" class="btn" id="unpin" hidden>Clear pins</button>
         </span>
-        <span id="elimControls" class="controls" style="margin: 0" hidden>
+        <span id="elimControls" class="controls" hidden>
           <span class="seg" id="elimType" role="group" aria-label="Elimination">
             <button type="button" data-elim="single" aria-pressed="true">Single</button>
             <button type="button" data-elim="double" aria-pressed="false">Double</button>
@@ -300,7 +293,7 @@
   </footer>
 
 <script type="module">
-  import { $, players, byId, loadBoard, loadNames, applyNames, headshots, playerLabel, expected, median, sum, isUnknownSeg, START, daysAgo } from '/ROWA/profile.js?v=<!--#vRowa-->';
+  import { $, players, byId, loadBoard, loadNames, applyNames, headshots, playerLabel, expected, median, sum, mean, isUnknownSeg, START, daysAgo, pingClass, headToHead } from '/ROWA/profile.js?v=<!--#vRowa-->';
   import { ratingError } from '/ROWA/playstyle.js';
 
   // what was picked last time, kept on this device. it holds who's out rather than who's in, so
@@ -349,11 +342,9 @@
 
   // a face already loaded goes straight in, so a redraw doesn't blink
   const faceSrc = new Map();
-  const face = id => faceSrc.has(id) ? `<img alt="" class="seen" src="${faceSrc.get(id)}">` : `<img alt="" data-face="${id}" hidden>`;
-  const row = (p, right, tag = 'div', attrs = '') => `<${tag} class="pl" ${attrs}>
-      <span class="face">${face(p.id)}</span>
-      <span class="nm" data-uid="${p.id}">${playerLabel(p.id)}</span><span class="muted">${right}</span>
-    </${tag}>`;
+  const face = id => `<span class="face">${faceSrc.has(id) ? `<img alt="" src="${faceSrc.get(id)}">` : `<img alt="" data-face="${id}" hidden>`}</span>`;
+  const label = id => `<span class="nm" data-uid="${id}">${playerLabel(id)}</span>`;
+  const row = (p, right, attrs) => `<button type="button" class="pl" ${attrs}>${face(p.id)}${label(p.id)}<span class="muted">${right}</span></button>`;
   const name = p => `<b data-uid="${p.id}">${playerLabel(p.id)}</b>`;
   // headshots batches and remembers, so a redraw asks the server for nothing new
   function fillFaces(root) {
@@ -380,11 +371,11 @@
     renderCount();
     const el = $('roster');
     el.innerHTML = ranked().map(p => row(p, (idle(p) ? `<span class="idle" title="last played ${away(p)} days ago">${away(p)}d</span>` : '') + num(p),
-      'button', `type="button" data-pid="${p.id}" aria-pressed="${!out.has(p.id)}"`)).join('');
+      `data-pid="${p.id}" aria-pressed="${!out.has(p.id)}"`)).join('');
     fillFaces(el);
   }
-  $('dropIdle').onclick = () => { players.filter(idle).forEach(p => out.add(p.id)); renderRoster(); changed(); };
-  // a click flips the one button, so faces don't blink back in on every pick
+  $('dropIdle').onclick = () => { players.filter(idle).forEach(p => out.add(p.id)); changed(true); };
+  // a click flips the one button rather than redrawing them all, so keyboard focus stays where it was
   $('roster').addEventListener('click', e => {
     const b = e.target.closest('[data-pid]');
     if (!b) return;
@@ -393,23 +384,13 @@
     b.setAttribute('aria-pressed', !out.has(id));
     changed();
   });
-  $('by').addEventListener('click', e => {
-    const b = e.target.closest('[data-by]');
-    if (!b || b.dataset.by === state.by) return;
-    state.by = b.dataset.by;
-    renderBy();
-    renderRoster();
-    changed();
-  });
-  const renderBy = () => document.querySelectorAll('#by button').forEach(b => b.setAttribute('aria-pressed', b.dataset.by === state.by));
-  $('allIn').onclick = () => { out.clear(); renderRoster(); changed(); };
-  $('allOut').onclick = () => { players.forEach(p => out.add(p.id)); renderRoster(); changed(); };
+  $('allIn').onclick = () => { out.clear(); changed(true); };
+  $('allOut').onclick = () => { players.forEach(p => out.add(p.id)); changed(true); };
 
   // ---- server ----
   // the pings a save holds, by region. only regions they've played on have one
   const pingsOf = p => Object.fromEntries(Object.entries(p.raw.meta?.regionsData || {})
     .filter(([r, d]) => !isUnknownSeg(r) && d.ping > 0).map(([r, d]) => [r, d.ping]));
-  const pingClass = ms => ms <= 80 ? 'ping-good' : ms <= 150 ? 'ping-ok' : 'ping-bad';
 
   // the pick is the region most of them call home, the region a profile says they play from. a ping
   // is only known where someone has played, so a count of homes covers everyone and a guessed ping
@@ -461,8 +442,8 @@
   // hours and days are in this browser's time zone. a week of hour slots was tried and is too thin: most
   // logs cover two or three days, so it'd show last weekend rather than anyone's habits
   const HOUR = h => `${h % 12 || 12}${h < 12 ? 'am' : 'pm'}`;
-  const DAYS = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
   const DAYS_LONG = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'];
+  const DAYS = DAYS_LONG.map(d => d.slice(0, 3));
   // the hour or day picked to see who's played then, the best hour to start with
   let whenPick = null;
   let whenData = null;
@@ -487,9 +468,12 @@
     if (!whenPick) whenPick = { kind: 'h', i: bestH };
     $('whenFinding').innerHTML = `Around <b>${HOUR(bestH)}</b> your time, ${hours[bestH].size} of ${n} have played then, ${days[bestD].size} on <b>${DAYS_LONG[bestD]}s</b>.`;
     // a column a slot, its height the share of them, out of everyone so a short column means few
-    const strip = (kind, sets, best, label, tick) => `<div class="cols">${sets.map((set, i) => `<button type="button" data-when="${kind}:${i}"
+    const strip = (kind, sets, best, slot, tick) => `<div class="cols">${sets.map((set, i) => {
+      const tip = `${slot(i)}, ${set.size} of ${n}`;
+      return `<button type="button" data-when="${kind}:${i}"
         class="col${i === best ? ' best' : ''}${whenPick.kind === kind && whenPick.i === i ? ' sel' : ''}${i < 2 ? ' tip-l' : i > sets.length - 3 ? ' tip-r' : ''}"
-        style="--h:${(set.size / n * 100).toFixed(1)}%" data-tip="${label(i)}, ${set.size} of ${n}" aria-label="${label(i)}, ${set.size} of ${n}"><i></i>${i === best ? `<b>${set.size}</b>` : ''}</button>`).join('')}</div>
+        style="--h:${(set.size / n * 100).toFixed(1)}%" data-tip="${tip}" aria-label="${tip}"><i></i>${i === best ? `<b>${set.size}</b>` : ''}</button>`;
+    }).join('')}</div>
       <div class="ticks">${sets.map((_, i) => `<span>${tick(i)}</span>`).join('')}</div>`;
     $('whenHours').innerHTML = strip('h', hours, bestH, HOUR, i => i % 3 ? '' : HOUR(i));
     $('whenDays').innerHTML = strip('d', days, bestD, i => DAYS[i], i => DAYS[i]);
@@ -555,20 +539,27 @@
       for (const i of order) { while (!left[t]) t++; team[i] = t; left[t]--; }
       const total = Array(k).fill(0);
       w.forEach((x, i) => { total[team[i]] += x; });
-      const cost = () => {
-        const s = total.map(x => 400 * Math.log10(x)), m = s.reduce((a, b) => a + b) / k;
-        return s.reduce((a, x) => a + (x - m) ** 2, 0);
-      };
-      let now = cost();
+      // each team's rating, their average and the squared gaps from it. a swap only moves two teams, so
+      // what it would do is worked out off those two and how far the average shifts, not every team again
+      const s = total.map(x => 400 * Math.log10(x));
+      const gaps = m => sum(s.map(x => (x - m) ** 2));
+      let m = mean(s), now = gaps(m);
       for (let moved = true; moved;) {
         moved = false;
         for (let i = 0; i < n; i++) for (let j = i + 1; j < n; j++) {
           const a = team[i], b = team[j];
           if (a === b || pinned[i] >= 0 || pinned[j] >= 0) continue;
-          total[a] += w[j] - w[i]; total[b] += w[i] - w[j];
-          const next = cost();
-          if (next < now - 1e-9) { team[i] = b; team[j] = a; now = next; moved = true; }
-          else { total[a] -= w[j] - w[i]; total[b] -= w[i] - w[j]; }
+          const dw = w[j] - w[i], sa = 400 * Math.log10(total[a] + dw), sb = 400 * Math.log10(total[b] - dw);
+          const shift = (sa - s[a] + sb - s[b]) / k;
+          const next = now - (s[a] - m) ** 2 - (s[b] - m) ** 2 + (sa - m) ** 2 + (sb - m) ** 2 - k * shift ** 2;
+          if (next < now - 1e-9) {
+            team[i] = b; team[j] = a;
+            total[a] += dw; total[b] -= dw;
+            s[a] = sa; s[b] = sb;
+            m = mean(s);
+            now = gaps(m);
+            moved = true;
+          }
         }
       }
       if (!best || now < best.cost) best = { cost: now, team: [...team] };
@@ -576,8 +567,9 @@
     return Array.from({ length: k }, (_, t) => field.filter((_, i) => best.team[i] === t).map(p => p.id));
   }
 
-  // what a split was made for. a new one only when this changes or on "another split", so a swap stays put
-  const keyOf = (field, k) => `${state.by}|${k}|${field.map(p => p.id).sort().join()}`;
+  // what a split or a draw was made for: who's in and what it runs on. a new split only when this changes or
+  // on "another split", so a swap stays put
+  const fieldKey = (field, ...on) => [...on, field.map(p => p.id).sort().join()].join('|');
   let picked = null; // a player picked to swap
   const PIN = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 3h6l-1 6 3 4H7l3-4-1-6z M12 13v8" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round"/></svg>';
 
@@ -585,7 +577,6 @@
     const field = inPlay(), body = $('formatBody');
     const most = Math.floor(field.length / 2);
     $('teamControls').hidden = most < 2;
-    $('elimControls').hidden = true;
     if (most < 2) {
       $('formatFinding').textContent = 'Needs 4+ players.';
       body.innerHTML = '';
@@ -596,26 +587,24 @@
     $('fewer').disabled = state.teams <= 2;
     $('more').disabled = state.teams >= most;
 
-    const key = keyOf(field, state.teams);
+    const key = fieldKey(field, state.by, state.teams);
     if (!teamIds || teamKey !== key) {
       teamIds = split(field, state.teams, state.split);
       teamKey = key;
       picked = null;
       save();
     }
-    const teams = teamIds.map(ids => ids.map(id => field.find(p => p.id === id)).sort((a, b) => num(b) - num(a)));
+    const teams = teamIds.map(ids => ids.map(id => byId.get(id)).sort((a, b) => num(b) - num(a)));
     const sides = teams.map(sideRating);
     const gap = Math.round(Math.max(...sides) - Math.min(...sides));
     const sizes = [...new Set(teams.map(t => t.length))].sort((a, b) => b - a);
-    const shape = sizes.length === 1 ? `${teams.length} teams of ${sizes[0]}` : `${teams.length} teams of ${sizes.join(' or ')}`;
-    const held = field.filter(p => pins.has(p.id)).length;
-    $('unpin').hidden = !held;
-    $('formatFinding').innerHTML = picked ? `${name(field.find(p => p.id === picked))} picked. Click someone on another team to swap.`
-      : `<b>${shape}</b>, ${gap ? `within <b>${gap}</b>` : 'level'} on team rating. Drag players between teams, or click two to swap.`;
+    $('unpin').hidden = !field.some(p => pins.has(p.id));
+    $('formatFinding').innerHTML = picked ? `${name(byId.get(picked))} picked. Click someone on another team to swap.`
+      : `<b>${teams.length} teams of ${sizes.join(' or ')}</b>, ${gap ? `within <b>${gap}</b>` : 'level'} on team rating. Drag players between teams, or click two to swap.`;
     body.innerHTML = `<div class="teams">${teams.map((t, i) => `<div class="team" data-team="${i}">
         <h3>Team ${i + 1} <span data-side="${Math.round(sides[i])}" title="team rating, the game's own sum of its players">${Math.round(sides[i])}</span></h3>
         ${t.map(p => `<div class="tm${p.id === picked ? ' sel' : ''}">
-          ${row(p, num(p), 'button', `type="button" data-swap="${p.id}"`)}
+          ${row(p, num(p), `data-swap="${p.id}"`)}
           <button type="button" class="pin" data-pin="${p.id}" aria-pressed="${pins.has(p.id)}" title="Pin to this team, another split keeps them here">${PIN}</button>
         </div>`).join('')}
       </div>`).join('')}</div>`;
@@ -644,55 +633,50 @@
     pins.set(id, t);
   }
 
-  // a click picks a player, a second on another team swaps the two
-  let dragged = false;
-  $('formatBody').addEventListener('click', e => {
-    // the click a drag ends on, the drop already did the work
-    if (dragged) { dragged = false; return; }
-    const pin = e.target.closest('[data-pin]');
-    if (pin) {
-      const id = pin.dataset.pin;
-      pins.has(id) ? pins.delete(id) : pins.set(id, teamOf(id));
-      save();
-      renderTeams();
-      return;
-    }
-    const b = e.target.closest('[data-swap]');
-    if (!b) return;
-    const id = b.dataset.swap;
-    if (!picked || picked === id || teamOf(picked) === teamOf(id)) picked = picked === id ? null : id;
-    else {
-      const a = picked;
-      picked = null;
-      return flip(() => { swap(a, id); save(); renderTeams(); });
-    }
+  function togglePin(id) {
+    pins.has(id) ? pins.delete(id) : pins.set(id, teamOf(id));
+    save();
     renderTeams();
-  });
+  }
+  // a click picks a player, a second on another team swaps the two
+  function pick(id) {
+    if (!picked || picked === id || teamOf(picked) === teamOf(id)) {
+      picked = picked === id ? null : id;
+      return renderTeams();
+    }
+    const a = picked;
+    picked = null;
+    flip(() => { swap(a, id); save(); renderTeams(); });
+  }
 
   // ---- moves that read as moves ----
-  // flip: note where every row is, change things, then play each row from its old spot to its new one,
-  // so a swapped player crosses over rather than blinking there. from is where a dropped row starts, as
-  // it was let go. team ratings count to their new numbers. no bounce, about a quarter second
+  // note where everything is, change things, then play each from its old spot to its new one, so a swapped
+  // player crosses over rather than blinking there. no bounce, about a quarter second
   const calm = matchMedia('(prefers-reduced-motion: reduce)');
   const EASE = 'cubic-bezier(0.2, 0.8, 0.2, 1)';
+  const rectsOf = (sel, key) => new Map([...document.querySelectorAll(sel)].map(el => [key(el), el.getBoundingClientRect()]));
+  // each that moved as [el, dx, dy, key], every spot read before anything animates. keep plays even if it didn't move
+  const moves = (sel, key, was, keep) => [...document.querySelectorAll(sel)].flatMap(el => {
+    const k = key(el), old = was.get(k);
+    if (!old) return [];
+    const now = el.getBoundingClientRect(), dx = old.left - now.left, dy = old.top - now.top;
+    return k === keep || Math.abs(dx) >= 1 || Math.abs(dy) >= 1 ? [[el, dx, dy, k]] : [];
+  });
+  const slide = (dx, dy) => [{ transform: `translate(${dx}px, ${dy}px)` }, { transform: 'none' }];
+
+  // teams: from is where a dropped row starts and how it looked as it was let go. team ratings count to their new numbers
   const rowId = r => r.querySelector('[data-swap]').dataset.swap;
   function flip(change, from) {
-    const was = new Map([...document.querySelectorAll('.tm')].map(r => [rowId(r), r.getBoundingClientRect()]));
+    const was = rectsOf('.tm', rowId);
     const sides = [...document.querySelectorAll('.team h3 span')].map(el => +el.dataset.side);
     change();
     if (calm.matches) return;
-    for (const r of document.querySelectorAll('.tm')) {
-      const id = rowId(r), now = r.getBoundingClientRect(), dropped = from?.id === id;
-      const old = dropped ? from : was.get(id);
-      if (!old) continue;
-      const dx = old.left - now.left, dy = old.top - now.top;
-      if (!dropped && Math.abs(dx) < 1 && Math.abs(dy) < 1) continue;
+    if (from) was.set(from.id, from);
+    for (const [r, dx, dy, id] of moves('.tm', rowId, was, from?.id)) {
+      const dropped = id === from?.id;
       r.style.zIndex = dropped ? 3 : 2;
-      r.animate(dropped ? [
-        { transform: `translate(${dx}px, ${dy}px) scale(1.03) rotate(${from.tilt}deg)`, background: '#1e1b16', boxShadow: '0 0 0 1px #bfa173, 0 14px 28px rgba(0, 0, 0, 0.5)' },
-        { transform: 'none', background: 'rgba(30, 27, 22, 0)', boxShadow: '0 0 0 1px rgba(191, 161, 115, 0), 0 0 0 rgba(0, 0, 0, 0)' }
-      ] : [{ transform: `translate(${dx}px, ${dy}px)` }, { transform: 'none' }], { duration: dropped ? 340 : 300, easing: EASE })
-        .onfinish = () => { r.style.zIndex = ''; };
+      r.animate(dropped ? [{ transform: `translate(${dx}px, ${dy}px) scale(1.03) rotate(${from.tilt}deg)`, background: from.bg, boxShadow: from.shadow }, { transform: 'none' }]
+        : slide(dx, dy), { duration: dropped ? 340 : 300, easing: EASE }).onfinish = () => { r.style.zIndex = ''; };
     }
     document.querySelectorAll('.team h3 span').forEach((el, i) => countTo(el, sides[i], +el.dataset.side));
   }
@@ -806,24 +790,23 @@
     dragged = true;
     // a drop ends on a click somewhere, or on none at all, so the flag can't wait for one
     setTimeout(() => { dragged = false; });
-    if (!d.over) {
-      document.querySelectorAll('.tm.lean, .tm.shift').forEach(r => r.classList.remove('lean', 'shift'));
-      return goHome(d);
-    }
+    // preview already took its hints down when the pointer left a target
+    if (!d.over) return goHome(d);
+    const look = getComputedStyle(d.ghost), over = d.over;
+    const from = { id: d.id, left: d.x, top: d.y, tilt: d.tilt, bg: look.backgroundColor, shadow: look.boxShadow };
     d.at.remove();
-    const over = d.over;
     flip(() => {
       over.classList.contains('tm') ? swap(d.id, rowId(over)) : move(d.id, +over.dataset.team);
       save();
       renderTeams();
-    }, { id: d.id, left: d.x, top: d.y, tilt: d.tilt });
+    }, from);
   });
   window.addEventListener('pointercancel', () => {
     if (drag?.at) { document.body.classList.remove('dragging'); preview(null); goHome(drag); }
     drag = null;
   });
   document.addEventListener('keydown', e => {
-    if (e.key === 'Escape' && picked) { picked = null; renderTeams(); }
+    if (e.key === 'Escape' && picked && state.format === 'teams') { picked = null; renderTeams(); }
   });
 
   // ---- elimination ----
@@ -836,12 +819,12 @@
   const ROUND = (left) => left === 2 ? 'Final' : left === 4 ? 'Semifinals' : left === 8 ? 'Quarterfinals' : `Round of ${left}`;
 
   // a bracket is its matches in an order they can be played, each fed two ways: a spot in the draw, or the
-  // winner or loser of an earlier match. single elimination is the winners' side alone. double adds the
+  // winner or loser of an earlier match. a match with a need is only played if that match went to its second side. single elimination is the winners' side alone. double adds the
   // losers' side, where a first loss sends you, and a grand final between the two sides' winners, played
   // again if the losers' side wins it, since that's the other one's first loss
   function buildBracket(size, double) {
     const ms = [];
-    const add = (id, col, title, feeds) => ms.push({ id, col, title, feeds });
+    const add = (id, col, title, feeds, need) => ms.push({ id, col, title, feeds, need });
     const k = Math.log2(size);
     for (let r = 1; r <= k; r++) for (let m = 0; m < size / 2 ** r; m++)
       add(`W${r}:${m}`, `W${r}`, double && r === k ? 'Winners final' : ROUND(size / 2 ** (r - 1)),
@@ -861,32 +844,29 @@
       best = { win: `L${last}:0` };
     }
     add('G1', 'G1', 'Grand final', [{ win: `W${k}:0` }, best]);
-    add('G2', 'G2', 'Reset', [{ reset: 0 }, { reset: 1 }]);
+    // the same two in the same order, only if the losers' side won the grand final
+    add('G2', 'G2', 'Reset', [{ lose: 'G1' }, { win: 'G1' }], 'G1');
     return ms;
   }
 
   // what's settled: who's on each side of a match and who won it, as far as the results go. ok is false
-  // where it isn't known yet, an id of null is a bye, or a reset that isn't needed
+  // where it isn't known yet, an id of null is a bye, or a match that isn't needed
   function settle(ms, spots) {
-    const at = new Map(ms.map((m, i) => [m.id, i])), out = [];
-    const NO = { ok: false };
+    const at = new Map(ms.map((m, i) => [m.id, i])), done = [];
+    const NO = { ok: false }, NONE = { ok: true, id: null };
     for (const m of ms) {
-      const sides = m.feeds.map(f => {
-        if (f.seed != null) return { ok: true, id: spots[f.seed]?.id ?? null };
-        if (f.win) return out[at.get(f.win)].w;
-        if (f.lose) return out[at.get(f.lose)].l;
-        const g1 = out[at.get('G1')];
-        return !g1.w.ok ? NO : g1.w.id === g1.sides[1].id ? g1.sides[f.reset] : { ok: true, id: null };
-      });
+      let sides = m.feeds.map(f => f.seed != null ? { ok: true, id: spots[f.seed]?.id ?? null } : f.win ? done[at.get(f.win)].w : done[at.get(f.lose)].l);
+      const g = m.need && done[at.get(m.need)];
+      if (g && g.w.ok && g.w.id !== g.sides[1].id) sides = [NONE, NONE];
       let w = NO, l = NO;
       if (sides.every(x => x.ok)) {
         const [a, b] = sides.map(x => x.id);
-        if (a == null || b == null) { w = { ok: true, id: a ?? b }; l = { ok: true, id: null }; }
+        if (a == null || b == null) { w = { ok: true, id: a ?? b }; l = NONE; }
         else if (results[m.id]) { w = { ok: true, id: results[m.id] }; l = { ok: true, id: results[m.id] === a ? b : a }; }
       }
-      out.push({ sides, w, l });
+      done.push({ sides, w, l });
     }
-    return out;
+    return done;
   }
 
   // the chances: for each match the chance each player is on each side of it and the chance they win it,
@@ -901,7 +881,7 @@
     const res = ms.map(m => results[m.id] ? ix.get(results[m.id]) : -1);
     const seedOf = f => spots[f.seed] ? ix.get(spots[f.seed].id) : -1;
 
-    if (!ms.some(m => m.feeds.some(f => f.lose || f.reset != null))) {
+    if (!ms.some(m => m.feeds.some(f => f.lose))) {
       const side = [], win = [];
       ms.forEach((m, mi) => {
         const [A, B] = m.feeds.map(f => {
@@ -921,27 +901,31 @@
         side.push([A, B]);
         win.push(w);
       });
-      return { side, win, champ: win.at(-1), E };
+      return { side, win, champ: win.at(-1) };
     }
 
-    const N = 10000, random = rng(7), M = ms.length, g1 = at.get('G1'), g2 = at.get('G2');
-    const side = ms.map(() => [new Float64Array(n), new Float64Array(n)]), win = ms.map(() => new Float64Array(n)), champ = new Float64Array(n);
+    const N = 10000, random = rng(7), M = ms.length;
     // each feed as a kind and a value, flat so the loop below stays cheap: 0 a spot's player, 1 a match's
-    // winner, 2 its loser, 3 a grand final side. a match already played is only counted, never rolled
-    const kind = new Int8Array(2 * M), from = new Int32Array(2 * M);
+    // winner, 2 its loser. need is the match one waits on, or -1. a match already played is only counted, never rolled
+    const kind = new Int8Array(2 * M), from = new Int32Array(2 * M), need = Int32Array.from(ms, m => m.need ? at.get(m.need) : -1);
     ms.forEach((m, mi) => m.feeds.forEach((f, k) => {
-      [kind[2 * mi + k], from[2 * mi + k]] = f.seed != null ? [0, seedOf(f)] : f.win ? [1, at.get(f.win)] : f.lose ? [2, at.get(f.lose)] : [3, f.reset];
+      [kind[2 * mi + k], from[2 * mi + k]] = f.seed != null ? [0, seedOf(f)] : f.win ? [1, at.get(f.win)] : [2, at.get(f.lose)];
     }));
     const W = new Int32Array(M), L = new Int32Array(M), S = new Int32Array(2 * M);
-    // pair counts each pairing a match sees: a greyed match shows its likeliest pairing, not each side's
-    // likeliest player, who can be the same one, as the grand final's two sides often are
-    const sides = new Float64Array(2 * M * n), wins = new Float64Array(M * n), won = new Float64Array(n), pair = new Float64Array(M * n * n);
+    // counts, made shares at the end: who's on each side of each match, who wins it, who wins the lot. pair
+    // counts each pairing a match sees, top keeps the likeliest as a * n + b: a greyed match shows that, not
+    // each side's likeliest player, who can be the same one, as the grand final's two sides often are.
+    // N fits a Uint16
+    const sides = new Float64Array(2 * M * n), wins = new Float64Array(M * n), champ = new Float64Array(n);
+    const pair = new Uint16Array(M * n * n), most = new Uint16Array(M), top = new Int32Array(M).fill(-1);
     for (let s = 0; s < N; s++) {
       for (let mi = 0, q = 0; mi < M; mi++) {
         for (let k = 0; k < 2; k++, q++) {
           const t = kind[q], v = from[q];
-          S[q] = t === 0 ? v : t === 1 ? W[v] : t === 2 ? L[v] : W[g1] === S[2 * g1 + 1] ? S[2 * g1 + v] : -1;
+          S[q] = t === 0 ? v : t === 1 ? W[v] : L[v];
         }
+        const g = need[mi];
+        if (g >= 0 && W[g] !== S[2 * g + 1]) S[2 * mi] = S[2 * mi + 1] = -1;
         const a = S[2 * mi], b = S[2 * mi + 1];
         let w;
         if (a < 0 || b < 0) w = a < 0 ? b : a;
@@ -952,52 +936,32 @@
         if (a >= 0) sides[2 * mi * n + a]++;
         if (b >= 0) sides[(2 * mi + 1) * n + b]++;
         if (w >= 0) wins[mi * n + w]++;
-        if (a >= 0 && b >= 0) pair[(mi * n + a) * n + b]++;
+        if (a >= 0 && b >= 0 && ++pair[(mi * n + a) * n + b] > most[mi]) { most[mi]++; top[mi] = a * n + b; }
       }
-      const c = S[2 * g2] >= 0 ? W[g2] : W[g1];
-      if (c >= 0) won[c]++;
+      // the reset's winner if it was needed, else the grand final's
+      const c = W[M - 1] >= 0 ? W[M - 1] : W[M - 2];
+      if (c >= 0) champ[c]++;
     }
-    ms.forEach((_, mi) => {
-      for (let i = 0; i < n; i++) {
-        side[mi][0][i] = sides[2 * mi * n + i] / N;
-        side[mi][1][i] = sides[(2 * mi + 1) * n + i] / N;
-        win[mi][i] = wins[mi * n + i] / N;
-      }
-    });
-    for (let i = 0; i < n; i++) champ[i] = won[i] / N;
-    return { side, win, champ, E, pair };
+    for (const x of [sides, wins, champ]) for (let i = 0; i < x.length; i++) x[i] /= N;
+    const side = ms.map((_, mi) => [sides.subarray(2 * mi * n, (2 * mi + 1) * n), sides.subarray((2 * mi + 1) * n, (2 * mi + 2) * n)]);
+    const win = ms.map((_, mi) => wins.subarray(mi * n, (mi + 1) * n));
+    return { side, win, champ, top };
   }
 
   // the bracket on screen, for the clicks
   let shownBracket = null;
 
-  // their fights against each other off both logs, as on /rowa2's versus. a kill sits in the winner's log as
-  // a win and the loser's as a loss at the same second, so a fight is one time and one winner. the game keeps
-  // 8 against any one opponent, so it's their recent record and not all of it. it's shown, not counted in the
-  // odds: on the logs it didn't call fights any better than the ratings, which count those fights already
-  // as [a's wins, b's wins, the fights newest first as { time, aWon }]
-  function headToHead(a, b) {
-    const fights = new Map();
-    for (const r of a.log?.fights || []) if (r.opp === b.id) fights.set(`${r.time}:${r.win}`, { time: r.time, aWon: r.win });
-    for (const r of b.log?.fights || []) if (r.opp === a.id) fights.set(`${r.time}:${!r.win}`, { time: r.time, aWon: !r.win });
-    const list = [...fights.values()].sort((x, y) => y.time - x.time);
-    const aWon = list.filter(f => f.aWon).length;
-    return [aWon, list.length - aWon, list];
-  }
-
   function renderElim() {
     let field = inPlay();
     const body = $('formatBody');
-    $('teamControls').hidden = true;
     $('elimControls').hidden = field.length < 2;
-    document.querySelectorAll('#elimType button').forEach(b => b.setAttribute('aria-pressed', b.dataset.elim === state.elim));
     if (field.length < 2) {
       $('formatFinding').textContent = 'Needs 2+ players.';
       body.innerHTML = '';
       return;
     }
     // a new draw, with no results, only when who's in, the rating it runs on or the kind of bracket changes
-    const key = `${state.elim}|${state.by}|${field.map(p => p.id).sort().join()}`;
+    const key = fieldKey(field, state.elim, state.by);
     if (elimKey !== key || !draw) { draw = field.map(p => p.id); results = {}; elimKey = key; save(); }
     field = draw.map(id => byId.get(id));
 
@@ -1007,19 +971,16 @@
     const seed = new Map(field.map((p, i) => [p.id, i + 1]));
     const ms = buildBracket(size, double);
     const known = settle(ms, spots);
-    const ids = field.map(p => p.id), ix = new Map(ids.map((id, i) => [id, i]));
-    const ch = chances(ms, spots, ids);
-    const server = serverFor(field).pick;
-    shownBracket = { ms, known, server, seed, sides: mi => [sideOf(mi, 0), sideOf(mi, 1)] };
+    const ix = new Map(draw.map((id, i) => [id, i]));
+    const ch = chances(ms, spots, draw);
 
     const champs = field.map((p, i) => ({ p, c: ch.champ[i] })).sort((a, b) => b.c - a.c);
     const byes = size - field.length;
     // only a bye or a played match is a sure thing, a fight never quite is
     const pct = c => c === 1 ? '100%' : c >= 0.995 ? '99%' : c < 0.005 ? '<1%' : Math.round(c * 100) + '%';
     const played = Object.keys(results).length;
-    // the winner: of the reset if it was needed and played, else of the last match that was
-    const g2 = known.at(-1), g1 = known.at(double ? -2 : -1);
-    const champ = double ? (g2.sides.every(x => x.ok && x.id) ? (g2.w.ok ? g2.w.id : null) : g2.sides[0].ok ? g1.w.id : null) : (g1.w.ok ? g1.w.id : null);
+    // the winner: of the last match, or of the grand final before it when the reset wasn't needed
+    const last = known.at(-1), champ = last.w.ok ? last.w.id ?? known.at(-2).w.id : null;
     $('clearResults').hidden = !played;
     // one line that stays one line as results come in, so nothing under it jumps. the hints sit over the bracket
     $('formatFinding').innerHTML = champ ? `${name(byId.get(champ))} won it.`
@@ -1028,8 +989,7 @@
     // always the top 8, so a result reorders the rows rather than adding or dropping some. anyone knocked out is out
     const shown = champs.slice(0, 8);
     const odds = `<div class="odds">${shown.map(({ p, c }) => `<div class="odds-row" data-odds="${p.id}">
-        <span class="face">${face(p.id)}</span>
-        <span class="nm" data-uid="${p.id}">${playerLabel(p.id)}</span>
+        ${face(p.id)}${label(p.id)}
         <span class="odds-bar"><span style="width:${c / champs[0].c * 100}%"></span></span>
         <span${c ? '' : ' class="muted"'}>${c ? pct(c) : 'out'}</span>
       </div>`).join('')}
@@ -1038,36 +998,31 @@
     // a side of a match: whoever's settled there, else the one most likely to get there, greyed. c is a
     // settled player's chance to win the match, or a greyed one's chance to get there
     const sideOf = (mi, k) => {
-      const x = known[mi].sides[k], other = known[mi].sides[1 - k];
+      const x = known[mi].sides[k], other = known[mi].sides[1 - k], d = ch.side[mi][k], n = draw.length;
       if (x.ok) {
         if (!x.id) return null;
-        const i = ix.get(x.id);
-        const c = other.ok && other.id ? ch.E[i * ids.length + ix.get(other.id)] : ch.side[mi][k][i] ? ch.win[mi][i] / ch.side[mi][k][i] : 0;
-        return { p: byId.get(x.id), c, known: true };
+        const p = byId.get(x.id), i = ix.get(x.id);
+        const c = other.ok && other.id ? expected(num(p), num(byId.get(other.id))) : d[i] ? ch.win[mi][i] / d[i] : 0;
+        return { p, c, known: true };
       }
-      const d = ch.side[mi][k], n = ids.length;
-      let top = -1;
-      if (ch.pair && !other.ok) {
-        // neither side settled and played out: the likeliest pairing, each with their own chance to get there
-        let most = 0;
-        for (let q = mi * n * n; q < (mi + 1) * n * n; q++) if (ch.pair[q] > most) { most = ch.pair[q]; top = k ? q % n : Math.floor(q / n) % n; }
-      }
-      if (top < 0) for (let i = 0; i < n; i++) if (d[i] > (top < 0 ? 0 : d[top])) top = i;
-      return top < 0 ? null : { p: byId.get(ids[top]), c: d[top], known: false };
+      // neither side settled and played out: the likeliest pairing, each with their own chance to get there
+      let top = ch.top && !other.ok ? ch.top[mi] : -1;
+      if (top >= 0) top = k ? top % n : Math.floor(top / n);
+      else for (let i = 0; i < n; i++) if (d[i] > (top < 0 ? 0 : d[top])) top = i;
+      return top < 0 ? null : { p: byId.get(draw[top]), c: d[top], known: false };
     };
+    const sides = ms.map((_, mi) => [sideOf(mi, 0), sideOf(mi, 1)]);
+    shownBracket = { ms, server: serverFor(field).pick, seed, sides };
     const matchHtml = (m, mi) => {
-      const sides = [sideOf(mi, 0), sideOf(mi, 1)];
-      const won = results[m.id];
+      const [a, b] = sides[mi], won = results[m.id];
       const open = known[mi].sides.every(x => x.ok && x.id);
       const line = (x, other) => {
-        if (!x) return `<div class="mp bye"><span></span><span>${m.col === 'G2' && known[mi].sides[0].ok ? 'not needed' : 'bye'}</span><span></span></div>`;
-        const cls = !x.known ? 'likely' : won ? (won === x.p.id ? 'won' : 'lost') : open && x.c >= 0.5 && (other.c < 0.5 || x === sides[0]) ? 'fav' : '';
-        const inner = `<span class="seed">${seed.get(x.p.id)}</span><span class="nm" data-uid="${x.p.id}">${playerLabel(x.p.id)}</span>` +
-          `<span class="pc">${won || !other ? '' : pct(x.c)}</span>`;
+        if (!x) return `<div class="mp bye"><span></span><span>${m.need && known[mi].sides[0].ok ? 'not needed' : 'bye'}</span><span></span></div>`;
+        const cls = !x.known ? 'likely' : won ? (won === x.p.id ? 'won' : 'lost') : open && x.c >= 0.5 && (other.c < 0.5 || x === a) ? 'fav' : '';
+        const inner = `<span class="seed">${seed.get(x.p.id)}</span>${label(x.p.id)}<span class="pc">${won || !other ? '' : pct(x.c)}</span>`;
         return open ? `<button type="button" class="mp ${cls}" data-win="${m.id}|${x.p.id}" data-line="${m.col}:${x.p.id}">${inner}</button>`
           : `<div class="mp ${cls}" data-line="${m.col}:${x.p.id}">${inner}</div>`;
       };
-      const [a, b] = sides;
       return `<div class="m">${line(a, b)}${line(b, a)}${a && b ? `<button type="button" class="m-open" data-open="${mi}" aria-label="More on this match">i</button>` : ''}</div>`;
     };
     const cols = new Map();
@@ -1088,51 +1043,38 @@
   const glideKey = el => el.dataset.line ?? 'odds:' + el.dataset.odds;
   const glideFrom = (change, from = new Map()) => {
     const sel = '[data-line], [data-odds]';
-    const was = new Map([...document.querySelectorAll(sel)].map(el => [glideKey(el), el.getBoundingClientRect()]));
-    for (const [k, r] of from) was.set(k, r);
+    const was = new Map([...rectsOf(sel, glideKey), ...from]);
     const bars = new Map([...document.querySelectorAll('[data-odds]')].map(el => [el.dataset.odds, el.querySelector('.odds-bar span').offsetWidth]));
     change();
     if (calm.matches) return;
-    for (const el of document.querySelectorAll(sel)) {
-      const old = was.get(glideKey(el));
-      if (!old) continue;
-      const now = el.getBoundingClientRect(), dx = old.left - now.left, dy = old.top - now.top;
-      if (Math.abs(dx) >= 1 || Math.abs(dy) >= 1) el.animate([{ transform: `translate(${dx}px, ${dy}px)` }, { transform: 'none' }], { duration: 300, easing: EASE });
-    }
+    for (const [el, dx, dy] of moves(sel, glideKey, was)) el.animate(slide(dx, dy), { duration: 300, easing: EASE });
     for (const el of document.querySelectorAll('[data-odds]')) {
       const bar = el.querySelector('.odds-bar span'), w = bars.get(el.dataset.odds);
       if (w != null && w !== bar.offsetWidth) bar.animate([{ width: w + 'px' }, { width: bar.offsetWidth + 'px' }], { duration: 300, easing: EASE });
     }
   };
-  const feedsFrom = (m, id) => m.feeds.some(f => f.win === id || f.lose === id || (f.reset != null && id === 'G1'));
-  $('formatBody').addEventListener('click', e => {
-    const b = e.target.closest('[data-win]');
-    if (!b || !shownBracket) return;
+  function decide(b) {
     const { ms } = shownBracket;
     const [mid, id] = b.dataset.win.split('|');
     const undo = results[mid] === id;
-    const after = new Set();
-    for (let next = [mid]; next.length;) next = ms.filter(m => !after.has(m.id) && next.some(x => feedsFrom(m, x))).map(m => (after.add(m.id), m.id));
+    // the matches are in play order, so one pass finds everything downstream
+    const after = new Set([mid]);
+    for (const m of ms) if (m.feeds.some(f => after.has(f.win) || after.has(f.lose))) after.add(m.id);
     after.forEach(x => delete results[x]);
-    delete results[mid];
     if (!undo) results[mid] = id;
     save();
-    // where they'll each be next starts where they were clicked
+    // where they'll each be next starts where they were clicked. both sides of a match that takes a click are buttons
     const from = new Map();
     if (!undo) {
       const other = [...b.parentElement.querySelectorAll('[data-win]')].find(x => x !== b);
-      const lostId = other?.dataset.win.split('|')[1];
+      const lost = other.dataset.win.split('|')[1], wonAt = b.getBoundingClientRect(), lostAt = other.getBoundingClientRect();
       for (const m of ms) for (const f of m.feeds) {
-        if (f.win === mid) from.set(`${m.col}:${id}`, b.getBoundingClientRect());
-        if (f.lose === mid && other) from.set(`${m.col}:${lostId}`, other.getBoundingClientRect());
-      }
-      if (mid === 'G1' && other) {
-        from.set(`G2:${id}`, b.getBoundingClientRect());
-        from.set(`G2:${lostId}`, other.getBoundingClientRect());
+        if (f.win === mid) from.set(`${m.col}:${id}`, wonAt);
+        if (f.lose === mid) from.set(`${m.col}:${lost}`, lostAt);
       }
     }
     glideFrom(renderElim, from);
-  });
+  }
   $('clearResults').onclick = () => { results = {}; save(); renderElim(); };
 
   // ---- a match, opened ----
@@ -1140,16 +1082,17 @@
   // their ping on the server beside the one they're used to, and when they last played. names go to their pages
   const dayFmt = new Intl.DateTimeFormat(undefined, { day: 'numeric', month: 'short' });
   function openMatch(mi) {
-    const { ms, known, server, seed, sides } = shownBracket;
-    const m = ms[mi], [a, b] = sides(mi);
+    const { ms, server, seed, sides } = shownBracket;
+    const m = ms[mi], [a, b] = sides[mi];
     if (!a || !b) return;
     const settled = a.known && b.known;
     const c = expected(num(a.p), num(b.p));
     const won = results[m.id];
+    // shown, not in the odds: on the logs it didn't call fights better than the ratings, which count those
+    // fights already. the game keeps 8 against any one opponent, so it's their recent record
     const [x, y, fights] = headToHead(a.p, b.p);
     const who = p => `<a class="md-p" href="/ROWA/${p.id}">
-        <span class="face">${face(p.id)}</span>
-        <span class="nm" data-uid="${p.id}">${playerLabel(p.id)}</span>
+        ${face(p.id)}${label(p.id)}
         <span class="small">seed ${seed.get(p.id)} · ${num(p)}</span>
       </a>`;
     // the ping on the server, and under it their home's, so 86 reads as worse or better than they're used to
@@ -1159,7 +1102,6 @@
       return here ? `<span><span class="${pingClass(here)}">${here}ms</span>${usual}</span>` : `<span class="muted">never played there${usual}</span>`;
     };
     const last = p => { const d = away(p); return d == null ? '<span class="muted">?</span>' : `<span${d >= IDLE ? ' class="idle"' : ''}>${d ? `${d} day${d === 1 ? '' : 's'} ago` : 'today'}</span>`; };
-    const nameOf = (aWon) => playerLabel((aWon ? a : b).p.id);
     $('mdBody').innerHTML = `<h2 id="mdTitle">${m.title}${settled ? '' : ', if they meet'}</h2>
       <div class="md-vs">${who(a.p)}${who(b.p)}</div>
       ${won ? `<p class="md-note small"><b>${playerLabel(won)}</b> won this one.</p>` : `<div class="md-odds">
@@ -1171,42 +1113,52 @@
       <div class="md-row"><span>${x}</span><span>head to head</span><span>${y}</span></div>
       ${server ? `<div class="md-row">${ping(a.p)}<span>ping on ${server}</span>${ping(b.p)}</div>` : ''}
       <div class="md-row">${last(a.p)}<span>last played</span>${last(b.p)}</div>
-      ${fights.length ? `<div class="md-fights small">${fights.slice(0, 8).map(f => `<div class="md-fight"><span>${dayFmt.format(f.time * 1000)}</span><span><b>${nameOf(f.aWon)}</b> won</span></div>`).join('')}
+      ${fights.length ? `<div class="md-fights small">${fights.slice(0, 8).map(f => `<div class="md-fight"><span>${dayFmt.format(f.time * 1000)}</span><span><b>${playerLabel((f.aWon ? a : b).p.id)}</b> won</span></div>`).join('')}
         <div class="small" style="margin-top: 6px">${fights.length > 8 ? `The last 8 of ${fights.length}. ` : ''}Only the fights the game still keeps. Not in the odds, they didn't call fights better than rating does.</div></div>`
         : '<div class="small md-fights">They have never met, as far as the game still keeps.</div>'}`;
     fillFaces($('mdBody'));
     if (!$('match').open) $('match').showModal();
   }
-  $('formatBody').addEventListener('click', e => {
-    const b = e.target.closest('[data-open]');
-    if (b) openMatch(+b.dataset.open);
-  });
   $('mdClose').onclick = () => $('match').close();
   $('match').addEventListener('click', e => { if (e.target === $('match')) $('match').close(); });
-  $('elimType').addEventListener('click', e => {
-    const b = e.target.closest('[data-elim]');
-    if (!b || b.dataset.elim === state.elim) return;
-    state.elim = b.dataset.elim;
-    save();
-    renderElim();
-  });
 
   // ---- format ----
+  // each format shows its own controls, once there are enough players for it
   function renderFormat() {
-    document.querySelectorAll('#format button').forEach(b => b.setAttribute('aria-pressed', b.dataset.format === state.format));
+    $('teamControls').hidden = $('elimControls').hidden = true;
     state.format === 'teams' ? renderTeams() : renderElim();
   }
-  $('format').addEventListener('click', e => {
-    const b = e.target.closest('[data-format]');
-    if (!b || b.dataset.format === state.format) return;
-    state.format = b.dataset.format;
-    save();
-    renderFormat();
+  // every click in it: a pin, a player to swap, who won a match, a match to open
+  let dragged = false;
+  $('formatBody').addEventListener('click', e => {
+    // the click a drag ends on, the drop already did the work
+    if (dragged) { dragged = false; return; }
+    const b = e.target.closest('[data-pin], [data-swap], [data-win], [data-open]');
+    if (!b) return;
+    const d = b.dataset;
+    d.pin ? togglePin(d.pin) : d.swap ? pick(d.swap) : d.win ? decide(b) : openMatch(+d.open);
   });
 
-  function changed() {
+  // a two state switch: the pressed button follows state[key], a click on the other sets it
+  function seg(id, key, then) {
+    const paint = () => $(id).querySelectorAll('button').forEach(b => b.setAttribute('aria-pressed', b.dataset[key] === state[key]));
+    paint();
+    $(id).addEventListener('click', e => {
+      const b = e.target.closest(`[data-${key}]`);
+      if (!b || b.dataset[key] === state[key]) return;
+      state[key] = b.dataset[key];
+      paint();
+      then();
+    });
+  }
+  seg('by', 'by', () => changed(true));
+  seg('format', 'format', () => { save(); renderFormat(); });
+  seg('elimType', 'elim', () => { save(); renderElim(); });
+
+  // who's in or what it runs on changed, so everything under it. roster redraws the whole list
+  function changed(roster) {
     save();
-    renderCount();
+    roster ? renderRoster() : renderCount();
     renderServer();
     renderWhen();
     renderFormat();
@@ -1220,7 +1172,6 @@
   }
   for (const p of players) p.peak = peakOf(p);
   document.querySelector('.page').classList.add('ready');
-  renderBy();
   renderRoster();
   renderServer();
   renderWhen();
