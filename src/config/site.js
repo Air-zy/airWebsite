@@ -165,7 +165,7 @@ if (require.main === module) {
   const html = fs.readFileSync(__dirname + '/../public/index.html', 'utf8');
   const chess = fs.readFileSync(__dirname + '/../public/chess.html', 'utf8');
   const roblox = fs.readFileSync(__dirname + '/../public/roblox/roblox.html', 'utf8');
-  const rowa = ['ROWA/rowa2.html', 'ROWA/player.html'].map(f => fs.readFileSync(__dirname + '/../public/' + f, 'utf8'));
+  const rowa = ['ROWA/rowa2.html', 'ROWA/player.html', 'ROWA/tourny.html'].map(f => fs.readFileSync(__dirname + '/../public/' + f, 'utf8'));
 
   // every token a page asks for has to exist here, and every shape has to be used by one of them
   const used = [...[html, chess, roblox, ...rowa].join('').matchAll(/<!--#(\w+)-->/g)].map(m => m[1]);

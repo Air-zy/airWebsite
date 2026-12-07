@@ -19,6 +19,7 @@ router.get('/journal',    page('/journal/journal.html'));
 router.get('/encryption', page('/encryption/cbc.html'));
 router.get('/trafic',     page('/api.html'));
 router.get('/rowa2',      page('/ROWA/rowa2.html'));
+router.get('/rowa2/tourny', page('/ROWA/tourny.html'));
 router.get('/posing',     page('/ROWA/posing.html'));
 router.get('/chess',      page('/chess.html'));
 

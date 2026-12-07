@@ -1,0 +1,492 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width,initial-scale=1" />
+<title>ROWA 2 tourny</title>
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wght@400..700&family=Archivo+Black&display=swap">
+<link rel="stylesheet" href="/ROWA/rowa.css?v=<!--#vRowa-->">
+<!-- profile.js imports /ROWA/playstyle.js plainly, this gives it the ?v. a browser without import maps gets it unversioned -->
+<script type="importmap">{ "imports": { "/ROWA/playstyle.js": "/ROWA/playstyle.js?v=<!--#vRowa-->" } }</script>
+<link rel="modulepreload" href="/ROWA/playstyle.js?v=<!--#vRowa-->">
+<style>
+  /* planning a tourny off the ranked board: who's in, which server, then teams or a bracket. same
+     texture, hairlines and display face as /rowa2 and a player's page */
+  .page { position: relative; z-index: 1; max-width: 1180px; margin: 0 auto; padding: 26px 24px 30px; }
+  .top { display: flex; align-items: baseline; justify-content: space-between; gap: 16px; padding-bottom: 18px; border-bottom: 1px solid var(--border); }
+  .mark { font-family: var(--display); font-size: 30px; line-height: 1; letter-spacing: 0.01em; color: var(--text); text-decoration: none; }
+  .mark:hover { color: var(--gold); }
+
+  /* hidden until the board is in, a failed load leaves the message and no bare headings */
+  .page:not(.ready) .after { display: none; }
+  section { padding-top: 34px; }
+  section + section { margin-top: 36px; border-top: 1px solid var(--border); }
+  h2 { font-family: var(--display); font-weight: 400; font-size: clamp(28px, 3.6vw, 44px); line-height: 1; letter-spacing: 0.01em; margin: 0; }
+  .finding { max-width: 62ch; margin: 12px 0 22px; font-size: 16px; line-height: 1.55; color: var(--muted); text-wrap: pretty; }
+  .finding b { color: var(--text); font-weight: 600; }
+  .note { margin-top: 10px; }
+  .controls { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; margin: -8px 0 22px; }
+
+  /* a face, a name and a number, the row the follow list on a player's page uses */
+  .pl {
+    display: grid; grid-template-columns: 26px minmax(0, 1fr) auto; align-items: center; gap: 10px;
+    padding: 6px 0; border: 0; border-bottom: 1px solid var(--border); background: none;
+    color: var(--text); font: inherit; font-size: 13px; text-align: left;
+  }
+  .face { width: 26px; height: 26px; border-radius: 50%; overflow: hidden; background: var(--panel); }
+  .face img { display: block; width: 100%; height: 100%; animation: fade-in 0.4s ease-out; }
+  .nm { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+  /* who's in, everyone on the board. one out fades back, a click puts them back in */
+  .roster { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); column-gap: 28px; }
+  .roster .pl { cursor: pointer; }
+  .roster .pl:hover .nm, .roster .pl:focus-visible .nm { color: var(--gold); }
+  .roster .pl:focus-visible { outline: none; }
+  .roster .pl[aria-pressed="false"] { color: var(--muted); }
+  .roster .pl[aria-pressed="false"] .face { opacity: 0.3; filter: grayscale(1); }
+
+  /* pings, a row a player and a column a region */
+  .tbl { overflow-x: auto; }
+  table { border-collapse: collapse; font-size: 13px; }
+  th, td { padding: 7px 0 7px 22px; text-align: right; border-bottom: 1px solid var(--border); white-space: nowrap; }
+  th:first-child, td:first-child { padding-left: 0; text-align: left; max-width: 200px; overflow: hidden; text-overflow: ellipsis; }
+  th { color: var(--muted); font-weight: 600; font-size: 12px; }
+  th.pick { color: var(--gold); }
+  td.home { font-weight: 700; }
+  /* the average sits on top, a heavier line under it */
+  tr.avg td { font-weight: 600; border-bottom-color: color-mix(in srgb, var(--accent) 45%, var(--border)); }
+
+  /* two state switch, as on /rowa2 */
+  .seg { display: inline-flex; border: 1px solid var(--border); }
+  .seg button { padding: 11px 18px; border: 0; background: none; color: var(--muted); font: inherit; font-size: 14px; cursor: pointer; }
+  .seg button:hover { color: var(--text); }
+  .seg button[aria-pressed="true"] { background: rgba(191, 161, 115, 0.2); color: var(--text); }
+  .stepper { display: inline-flex; align-items: center; border: 1px solid var(--border); }
+  .stepper button { width: 42px; height: 42px; padding: 0; border: 0; background: none; color: var(--accent); font: inherit; font-size: 18px; cursor: pointer; }
+  .stepper button:hover:not(:disabled) { background: rgba(191, 161, 115, 0.1); }
+  .stepper button:disabled { color: var(--border); cursor: default; }
+  .stepper output { min-width: 86px; text-align: center; font-size: 14px; }
+
+  /* teams side by side, strongest team rating first */
+  .teams { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 28px 32px; }
+  .team h3 { display: flex; justify-content: space-between; align-items: baseline; gap: 10px; margin: 0 0 6px; font-family: var(--display); font-weight: 400; font-size: 24px; letter-spacing: 0.01em; }
+  .team h3 span { font-size: 16px; color: var(--accent); }
+
+  /* single elimination, a column a round. every match sits halfway between the two it comes from */
+  .bracket { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(200px, 1fr); gap: 0 26px; overflow-x: auto; padding-bottom: 8px; }
+  .round { display: flex; flex-direction: column; }
+  .round h3 { margin: 0 0 10px; font-size: 13px; font-weight: 600; color: var(--accent); }
+  .matches { flex: 1; display: flex; flex-direction: column; justify-content: space-around; gap: 10px; }
+  .m { border: 1px solid var(--border); background: var(--panel); }
+  .mp { display: grid; grid-template-columns: 20px minmax(0, 1fr) auto; align-items: center; gap: 8px; padding: 5px 8px; font-size: 13px; }
+  .mp + .mp { border-top: 1px solid var(--border); }
+  .mp .seed { font-size: 11px; color: var(--muted); text-align: right; }
+  .mp .pc { color: var(--muted); }
+  .mp.fav .pc { color: var(--text); font-weight: 600; }
+  .mp.bye, .m.likely .nm { color: var(--muted); }
+
+  /* who wins it, a bar each */
+  .odds { max-width: 640px; margin-bottom: 30px; }
+  .odds-row { display: grid; grid-template-columns: 26px minmax(0, 150px) minmax(0, 1fr) 44px; align-items: center; gap: 10px; padding: 4px 0; font-size: 13px; }
+  .odds-row > :last-child { text-align: right; }
+  .odds-bar { height: 8px; }
+  .odds-bar span { display: block; height: 100%; background: var(--series-1); border-radius: 0 4px 4px 0; }
+
+  @media (max-width: 780px) {
+    .page { padding: 16px 16px 24px; }
+    .mark { font-size: 24px; }
+    .roster { grid-template-columns: 1fr 1fr; column-gap: 16px; }
+    .bracket { grid-auto-columns: 180px; }
+  }
+</style>
+</head>
+<body>
+  <div class="bg-texture" id="bgTexture" aria-hidden="true"></div>
+  <script src="/ROWA/texture.js?v=<!--#vRowa-->"></script>
+  <main class="page">
+    <div class="top">
+      <a class="mark" href="/rowa2">ROWA 2</a>
+      <span class="small">Tourny planner</span>
+    </div>
+
+    <section>
+      <h2>Who's in</h2>
+      <p class="finding" id="rosterFinding"></p>
+      <div class="controls after">
+        <div class="seg" id="by" role="group" aria-label="Rank by">
+          <button type="button" data-by="now" aria-pressed="true">Rating now</button>
+          <button type="button" data-by="peak" aria-pressed="false">Peak rating</button>
+        </div>
+        <button type="button" class="btn" id="allIn">Everyone</button>
+        <button type="button" class="btn" id="allOut">No one</button>
+      </div>
+      <div id="roster" class="roster"><div class="small">Loading…</div></div>
+    </section>
+
+    <section class="after">
+      <h2>Format</h2>
+      <p class="finding" id="formatFinding"></p>
+      <div class="controls">
+        <div class="seg" id="format" role="group" aria-label="Format">
+          <button type="button" data-format="teams" aria-pressed="true">Teams</button>
+          <button type="button" data-format="elim" aria-pressed="false">Elimination</button>
+        </div>
+        <span id="teamControls" class="controls" style="margin: 0">
+          <span class="stepper">
+            <button type="button" id="fewer" aria-label="Fewer teams">−</button>
+            <output id="teamCount"></output>
+            <button type="button" id="more" aria-label="More teams">+</button>
+          </span>
+          <button type="button" class="btn" id="reshuffle">Another split</button>
+        </span>
+      </div>
+      <div id="formatBody"></div>
+    </section>
+    <section class="after">
+      <h2>Server</h2>
+      <p class="finding" id="serverFinding"></p>
+      <div id="serverTable" class="tbl"></div>
+      <div class="small note">Bold is home, their best ping. A dash is never played there. Averages only count who's played there.</div>
+    </section>
+
+  </main>
+
+  <footer class="page-footer">
+    <p class="small-p">
+      Stats come from the ROWA game datastore. If you would rather your data was not here,
+      <a href="/#contact-frame">get in touch</a> and I will remove it.
+    </p>
+    <p class="small-p"><!--#copyright--></p>
+  </footer>
+
+<script type="module">
+  import { $, players, loadBoard, loadNames, applyNames, headshots, playerLabel, expected, median, sum, isUnknownSeg, START } from '/ROWA/profile.js?v=<!--#vRowa-->';
+  import { ratingError } from '/ROWA/playstyle.js';
+
+  // what was picked last time, kept on this device. it holds who's out rather than who's in, so
+  // anyone new on the board starts in
+  const KEY = 'rowaTourny';
+  const saved = (() => { try { return JSON.parse(localStorage.getItem(KEY)) || {}; } catch { return {}; } })();
+  const out = new Set(saved.out || []);
+  const state = { format: saved.format === 'elim' ? 'elim' : 'teams', teams: saved.teams || 2, split: 0, by: saved.by === 'peak' ? 'peak' : 'now' };
+  const save = () => localStorage.setItem(KEY, JSON.stringify({ out: [...out], format: state.format, teams: state.teams, by: state.by }));
+
+  // the highest point on their rating graph: the rating going into each fight the game keeps, and the one
+  // now. with it how sure the game was of it then, off the fights before it. a version 1 log has no
+  // ratings going in, so there the peak is now
+  function peakOf(p) {
+    const now = { rating: p.rating, err: p.err || 0 }, log = p.log;
+    if (!(log?.version >= 2)) return now;
+    const top = Math.max(p.rating, ...log.fights.map(f => f.before));
+    if (top === p.rating) return now;
+    // before their first kept fight there is only the pull toward where they started, which a fight
+    // of no weight leaves on its own
+    return log.fights.reduce((best, f, i) => {
+      if (f.before !== top) return best;
+      const before = i ? log.fights.slice(0, i) : [{ weight: 0, oppFights: 0, handicap: 0, oppRating: START }];
+      const err = ratingError({ ...log, fights: before }, top);
+      return !best || err < best.err ? { rating: top, err } : best;
+    }, null);
+  }
+  // the number the page runs on, the rating now or their peak, everywhere: the order, the teams, the odds
+  const num = p => state.by === 'peak' ? p.peak.rating : p.rating;
+  // the order goes by the number less its give-or-take, the board's own order with the rating now. so a
+  // peak two fights in, when the game was still unsure, doesn't seed anyone first. a tie keeps board order
+  const ranked = () => state.by === 'peak' ? [...players].sort((a, b) => (b.peak.rating - b.peak.err) - (a.peak.rating - a.peak.err)) : players;
+  const inPlay = () => ranked().filter(p => !out.has(p.id));
+
+  const row = (p, right, tag = 'div', attrs = '') => `<${tag} class="pl" ${attrs}>
+      <span class="face"><img alt="" data-face="${p.id}" hidden></span>
+      <span class="nm" data-uid="${p.id}">${playerLabel(p.id)}</span><span class="muted">${right}</span>
+    </${tag}>`;
+  const name = p => `<b data-uid="${p.id}">${playerLabel(p.id)}</b>`;
+  // headshots batches and remembers, so a redraw asks the server for nothing new
+  function fillFaces(root) {
+    const imgs = [...root.querySelectorAll('img[data-face]')];
+    headshots(imgs.map(i => i.dataset.face)).then(urls => imgs.forEach(img => {
+      if (!urls[img.dataset.face]) return;
+      img.onload = () => { img.hidden = false; };
+      img.src = urls[img.dataset.face];
+    }));
+  }
+
+  // ---- who's in ----
+  function renderCount() {
+    const n = inPlay().length;
+    $('rosterFinding').innerHTML = `<b>${n}</b> of ${players.length} in.` + (state.by === 'peak' ? ' Showing peaks.' : '');
+  }
+  function renderRoster() {
+    renderCount();
+    const el = $('roster');
+    el.innerHTML = ranked().map(p => row(p, num(p), 'button', `type="button" data-pid="${p.id}" aria-pressed="${!out.has(p.id)}"`)).join('');
+    fillFaces(el);
+  }
+  // a click flips the one button, so faces don't blink back in on every pick
+  $('roster').addEventListener('click', e => {
+    const b = e.target.closest('[data-pid]');
+    if (!b) return;
+    const id = b.dataset.pid;
+    out.has(id) ? out.delete(id) : out.add(id);
+    b.setAttribute('aria-pressed', !out.has(id));
+    changed();
+  });
+  $('by').addEventListener('click', e => {
+    const b = e.target.closest('[data-by]');
+    if (!b || b.dataset.by === state.by) return;
+    state.by = b.dataset.by;
+    renderBy();
+    renderRoster();
+    changed();
+  });
+  const renderBy = () => document.querySelectorAll('#by button').forEach(b => b.setAttribute('aria-pressed', b.dataset.by === state.by));
+  $('allIn').onclick = () => { out.clear(); renderRoster(); changed(); };
+  $('allOut').onclick = () => { players.forEach(p => out.add(p.id)); renderRoster(); changed(); };
+
+  // ---- server ----
+  // the pings a save holds, by region. only regions they've played on have one
+  const pingsOf = p => Object.fromEntries(Object.entries(p.raw.meta?.regionsData || {})
+    .filter(([r, d]) => !isUnknownSeg(r) && d.ping > 0).map(([r, d]) => [r, d.ping]));
+  const pingClass = ms => ms <= 80 ? 'ping-good' : ms <= 150 ? 'ping-ok' : 'ping-bad';
+
+  // the pick is the region most of them call home, the region a profile says they play from. a ping
+  // is only known where someone has played, so a count of homes covers everyone and a guessed ping
+  // would not: a missing one guessed off the rest of the board was 15 to 36ms out
+  function renderServer() {
+    const field = inPlay();
+    if (!field.length) {
+      $('serverFinding').textContent = "Nobody's in.";
+      $('serverTable').innerHTML = '';
+      return;
+    }
+    const homes = new Map();
+    for (const p of field) if (!isUnknownSeg(p.primaryRegion)) homes.set(p.primaryRegion, [...homes.get(p.primaryRegion) || [], p]);
+    const pings = new Map(field.map(p => [p, pingsOf(p)]));
+    // a tie on homes goes to the lower typical ping of those who have one there
+    const typical = r => median(field.map(p => pings.get(p)[r]).filter(Boolean));
+    // every region any of them has a ping on, homes first. one that's nobody's home can't be the pick,
+    // after those it's however many have played there
+    const all = new Set([...homes.keys(), ...[...pings.values()].flatMap(Object.keys)]);
+    const played = r => field.filter(p => pings.get(p)[r]).length;
+    const regions = [...all].sort((a, b) => (homes.get(b)?.length || 0) - (homes.get(a)?.length || 0) || played(b) - played(a) || typical(a) - typical(b));
+    const pick = homes.size ? regions[0] : null;
+
+    const n = field.length;
+    $('serverFinding').innerHTML = !pick ? 'No regions on record.' : `<b>${pick}</b>, home to ${homes.get(pick).length} of ${n}.`;
+
+    // grouped by home in the columns' order, best ping first inside a group
+    const rank = p => regions.indexOf(p.primaryRegion) + 1 || regions.length + 1;
+    const rows = [...field].sort((a, b) => rank(a) - rank(b) || (pings.get(a)[a.primaryRegion] || 999) - (pings.get(b)[b.primaryRegion] || 999));
+    $('serverTable').innerHTML = `<table>
+      <thead><tr><th>Player</th>${regions.map(r => `<th class="${r === pick ? 'pick' : ''}">${r}</th>`).join('')}</tr></thead>
+      <tbody><tr class="avg"><td>Average</td>${regions.map(r => {
+        const known = field.map(p => pings.get(p)[r]).filter(Boolean);
+        const avg = Math.round(sum(known) / known.length);
+        return `<td class="${pingClass(avg)}" title="${known.length} of them ${known.length === 1 ? 'has' : 'have'} played there">${avg}ms</td>`;
+      }).join('')}</tr>${rows.map(p => `<tr><td data-uid="${p.id}">${playerLabel(p.id)}</td>${regions.map(r => {
+        const ms = pings.get(p)[r];
+        return ms ? `<td class="${pingClass(ms)}${r === p.primaryRegion ? ' home' : ''}">${ms}ms</td>` : '<td class="muted">–</td>';
+      }).join('')}</tr>`).join('')}</tbody>
+    </table>`;
+  }
+
+  // ---- teams ----
+  // the game's own team maths (rating.sideRating): a side is 400 log10 of the sum of 10^(r/400), the
+  // same curve as a 1v1 with each player as a share of a whole. so the best players count for the most,
+  // and two equal players come out about 120 over either alone
+  const power = p => 10 ** (num(p) / 400);
+  const sideRating = team => 400 * Math.log10(sum(team.map(power)));
+
+  // a seeded random, so a split stays put across a redraw and "another split" walks to the next one
+  function rng(seed) {
+    return () => {
+      seed = (seed + 0x6d2b79f5) | 0;
+      let t = Math.imul(seed ^ (seed >>> 15), 1 | seed);
+      t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+      return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+    };
+  }
+
+  // k teams as close to the same size as they go, then swapping any two players on different teams while
+  // that brings the team ratings closer together. the swaps settle on squared gaps from the average rather
+  // than the gap between top and bottom, which a swap between two middle teams wouldn't move. 20 starts,
+  // the closest wins
+  function split(field, k, seed) {
+    const n = field.length, w = field.map(power), random = rng(seed);
+    const size = t => Math.floor(n / k) + (t < n % k ? 1 : 0);
+    let best = null;
+    for (let start = 0; start < 20; start++) {
+      const order = field.map((_, i) => i);
+      for (let i = n - 1; i > 0; i--) { const j = Math.floor(random() * (i + 1)); [order[i], order[j]] = [order[j], order[i]]; }
+      const team = Array(n);
+      for (let t = 0, at = 0; t < k; t++) for (let c = 0; c < size(t); c++) team[order[at++]] = t;
+      const total = Array(k).fill(0);
+      w.forEach((x, i) => { total[team[i]] += x; });
+      const cost = () => {
+        const s = total.map(x => 400 * Math.log10(x)), m = s.reduce((a, b) => a + b) / k;
+        return s.reduce((a, x) => a + (x - m) ** 2, 0);
+      };
+      let now = cost();
+      for (let moved = true; moved;) {
+        moved = false;
+        for (let i = 0; i < n; i++) for (let j = i + 1; j < n; j++) {
+          const a = team[i], b = team[j];
+          if (a === b) continue;
+          total[a] += w[j] - w[i]; total[b] += w[i] - w[j];
+          const next = cost();
+          if (next < now - 1e-9) { team[i] = b; team[j] = a; now = next; moved = true; }
+          else { total[a] -= w[j] - w[i]; total[b] -= w[i] - w[j]; }
+        }
+      }
+      if (!best || now < best.cost) best = { cost: now, team: [...team] };
+    }
+    return Array.from({ length: k }, (_, t) => field.filter((_, i) => best.team[i] === t).sort((a, b) => num(b) - num(a)))
+      .sort((a, b) => sideRating(b) - sideRating(a));
+  }
+
+  function renderTeams() {
+    const field = inPlay(), body = $('formatBody');
+    const most = Math.floor(field.length / 2);
+    $('teamControls').hidden = most < 2;
+    if (most < 2) {
+      $('formatFinding').textContent = 'Needs 4+ players.';
+      body.innerHTML = '';
+      return;
+    }
+    state.teams = Math.min(Math.max(state.teams, 2), most);
+    $('teamCount').value = `${state.teams} teams`;
+    $('fewer').disabled = state.teams <= 2;
+    $('more').disabled = state.teams >= most;
+
+    const teams = split(field, state.teams, state.split);
+    const sides = teams.map(sideRating);
+    const gap = Math.round(Math.max(...sides) - Math.min(...sides));
+    const sizes = [...new Set(teams.map(t => t.length))].sort((a, b) => b - a);
+    const shape = sizes.length === 1 ? `${teams.length} teams of ${sizes[0]}` : `${teams.length} teams of ${sizes.join(' or ')}`;
+    $('formatFinding').innerHTML = `<b>${shape}</b>, ${gap ? `within <b>${gap}</b>` : 'level'} on team rating.`;
+    body.innerHTML = `<div class="teams">${teams.map((t, i) => `<div class="team">
+        <h3>Team ${i + 1} <span title="team rating, the game's own sum of its players">${Math.round(sides[i])}</span></h3>
+        ${t.map(p => row(p, num(p))).join('')}
+      </div>`).join('')}</div>`;
+    fillFaces(body);
+  }
+  $('fewer').onclick = () => { state.teams--; save(); renderTeams(); };
+  $('more').onclick = () => { state.teams++; save(); renderTeams(); };
+  $('reshuffle').onclick = () => { state.split++; renderTeams(); };
+
+  // ---- elimination ----
+  // where each seed sits so 1 and 2 can only meet in the final: 1 8 4 5 2 7 3 6 for 8
+  function seedOrder(size) {
+    let order = [1];
+    while (order.length < size) order = order.flatMap(s => [s, order.length * 2 + 1 - s]);
+    return order;
+  }
+  const ROUND = (left) => left === 2 ? 'Final' : left === 4 ? 'Semifinals' : left === 8 ? 'Quarterfinals' : `Round of ${left}`;
+
+  // one fight a match at the 1v1 odds, the curve the fight logs fit. reach[r][i] is the chance whoever
+  // starts in spot i wins their first r rounds. a spot with no one in it is a bye
+  function renderElim() {
+    const field = inPlay(), body = $('formatBody');
+    $('teamControls').hidden = true;
+    if (field.length < 2) {
+      $('formatFinding').textContent = 'Needs 2+ players.';
+      body.innerHTML = '';
+      return;
+    }
+    const size = 2 ** Math.ceil(Math.log2(field.length));
+    const spots = seedOrder(size).map(s => field[s - 1] || null);
+    const seed = new Map(field.map((p, i) => [p, i + 1]));
+    const rounds = Math.log2(size);
+    const reach = [spots.map(p => p ? 1 : 0)];
+    for (let r = 1; r <= rounds; r++) {
+      const g = 2 ** r, half = g / 2, prev = reach[r - 1];
+      reach.push(spots.map((p, i) => {
+        if (!p) return 0;
+        const from = Math.floor(i / g) * g + (i % g < half ? half : 0);
+        let win = 0, there = 0;
+        for (let j = from; j < from + half; j++) if (spots[j]) { there += prev[j]; win += prev[j] * expected(num(p), num(spots[j])); }
+        return prev[i] * (there ? win : 1);
+      }));
+    }
+
+    const champs = spots.map((p, i) => ({ p, c: reach[rounds][i] })).filter(x => x.p).sort((a, b) => b.c - a.c);
+    const byes = size - field.length;
+    // only a bye is a sure thing, a fight never quite is
+    const pct = c => c === 1 ? '100%' : c >= 0.995 ? '99%' : c < 0.005 ? '<1%' : Math.round(c * 100) + '%';
+    $('formatFinding').innerHTML = (byes ? `Top ${byes} get a bye. ` : '') +
+      `${name(champs[0].p)} wins it ${pct(champs[0].c)}` + (champs[1] ? `, ${name(champs[1].p)} ${pct(champs[1].c)}.` : '.');
+
+    const shown = champs.filter(x => x.c >= 0.01);
+    const odds = `<div class="odds">${shown.map(({ p, c }) => `<div class="odds-row">
+        <span class="face"><img alt="" data-face="${p.id}" hidden></span>
+        <span class="nm" data-uid="${p.id}">${playerLabel(p.id)}</span>
+        <span class="odds-bar"><span style="width:${c / champs[0].c * 100}%"></span></span>
+        <span>${pct(c)}</span>
+      </div>`).join('')}
+      ${champs.length > shown.length ? `<div class="small note">${champs.length - shown.length} more under 1%.</div>` : ''}</div>`;
+
+    // round one as drawn, past it the one most likely to have made it to each spot
+    const side = (r, from) => {
+      if (r === 1) {
+        const p = spots[from];
+        return p ? { p, c: reach[1][from] } : null;
+      }
+      let at = from;
+      for (let j = from; j < from + 2 ** (r - 1); j++) if (reach[r - 1][j] > reach[r - 1][at]) at = j;
+      return spots[at] ? { p: spots[at], c: reach[r - 1][at] } : null;
+    };
+    const line = (s, fav, bye) => !s ? '<div class="mp bye"><span></span><span>bye</span><span></span></div>'
+      : `<div class="mp${fav ? ' fav' : ''}"><span class="seed">${seed.get(s.p)}</span><span class="nm" data-uid="${s.p.id}">${playerLabel(s.p.id)}</span><span class="pc">${bye ? '' : pct(s.c)}</span></div>`;
+    let cols = '';
+    for (let r = 1; r <= rounds; r++) {
+      const g = 2 ** r, matches = [];
+      for (let m = 0; m < size / g; m++) {
+        const a = side(r, m * g), b = side(r, m * g + g / 2);
+        const bye = r === 1 && (!a || !b);
+        const favA = r === 1 && a && (!b || a.c >= 0.5);
+        matches.push(`<div class="m${r > 1 ? ' likely' : ''}">${line(a, favA, bye)}${line(b, r === 1 && b && !favA, bye)}</div>`);
+      }
+      cols += `<div class="round"><h3>${ROUND(size / 2 ** (r - 1))}</h3><div class="matches">${matches.join('')}</div></div>`;
+    }
+    body.innerHTML = odds + `<div class="small" style="margin-bottom: 14px">Later rounds show who's most likely to get there.</div>` +
+      `<div class="bracket">${cols}</div>`;
+    fillFaces(body);
+  }
+
+  // ---- format ----
+  function renderFormat() {
+    document.querySelectorAll('#format button').forEach(b => b.setAttribute('aria-pressed', b.dataset.format === state.format));
+    state.format === 'teams' ? renderTeams() : renderElim();
+  }
+  $('format').addEventListener('click', e => {
+    const b = e.target.closest('[data-format]');
+    if (!b || b.dataset.format === state.format) return;
+    state.format = b.dataset.format;
+    save();
+    renderFormat();
+  });
+
+  function changed() {
+    save();
+    renderCount();
+    renderServer();
+    renderFormat();
+  }
+
+  try {
+    await loadBoard();
+  } catch (err) {
+    $('roster').innerHTML = `<div class="small">Couldn't load the board (${err.message}). Refresh.</div>`;
+    throw err;
+  }
+  for (const p of players) p.peak = peakOf(p);
+  document.querySelector('.page').classList.add('ready');
+  renderBy();
+  renderRoster();
+  renderServer();
+  renderFormat();
+  // names swap in where they're already drawn, and later draws read them off playerLabel
+  loadNames(players.map(p => p.id)).then(filled => { if (filled) applyNames(); });
+</script>
+</body>
+</html>
