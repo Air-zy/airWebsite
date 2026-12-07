@@ -105,7 +105,7 @@
   body.dragging, body.dragging * { cursor: grabbing !important; }
 
   /* single elimination, a column a round. every match sits halfway between the two it comes from */
-  .bracket { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(200px, 1fr); gap: 0 26px; overflow-x: auto; padding-bottom: 8px; }
+  .bracket { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(200px, 1fr); gap: 0 26px; overflow-x: auto; padding: 0 26px 8px 0; }
   .round { display: flex; flex-direction: column; }
   .round h3 { margin: 0 0 10px; font-size: 13px; font-weight: 600; color: var(--accent); }
   .matches { flex: 1; display: flex; flex-direction: column; justify-content: space-around; gap: 10px; }
@@ -115,7 +115,86 @@
   .mp .seed { font-size: 11px; color: var(--muted); text-align: right; }
   .mp .pc { color: var(--muted); }
   .mp.fav .pc { color: var(--text); font-weight: 600; }
-  .mp.bye, .m.likely .nm { color: var(--muted); }
+  .mp.bye, .mp.likely .nm, .mp.lost .nm { color: var(--muted); }
+  /* a match with both players known takes a click on who won */
+  button.mp { width: 100%; border: 0; background: none; color: inherit; font: inherit; font-size: 13px; text-align: left; cursor: pointer; }
+  button.mp + button.mp { border-top: 1px solid var(--border); }
+  button.mp:hover .nm, button.mp:focus-visible .nm { color: var(--gold); }
+  button.mp:focus-visible { outline: none; background: rgba(191, 161, 115, 0.08); }
+  .mp.won .nm { color: var(--gold); font-weight: 600; }
+  /* double elimination: the winners' side, then the losers' side under it */
+  .side-h { margin: 0 0 12px; font-family: var(--display); font-weight: 400; font-size: 22px; letter-spacing: 0.01em; }
+  .bracket + .side-h { margin-top: 30px; }
+  .bracket.dbl { grid-auto-columns: minmax(176px, 1fr); }
+
+  /* away a week or more, beside their number */
+  .idle { margin-right: 8px; color: #d8b877; }
+
+  /* when they play: a column an hour and a column a day, how many of them have fought then. the best is gold
+     over the rest in the context grey, as on /rowa2 */
+  .when { display: grid; grid-template-columns: minmax(0, 3fr) minmax(0, 1fr); gap: 24px 40px; max-width: 900px; }
+  .when h3 { margin: 0 0 10px; font-size: 13px; font-weight: 600; color: var(--accent); }
+  .cols { display: flex; align-items: flex-end; gap: 2px; height: 96px; border-bottom: 1px solid var(--border); }
+  .col { position: relative; flex: 1; display: flex; align-items: flex-end; justify-content: center; height: 100%; padding: 0; border: 0; background: none; color: var(--text); font: inherit; cursor: pointer; }
+  .col.sel i { box-shadow: 0 0 0 1px var(--bg), 0 0 0 2px var(--text); }
+  .col:focus-visible { outline: none; }
+  .col:focus-visible i { box-shadow: 0 0 0 1px var(--bg), 0 0 0 2px var(--accent); }
+  .when-who { max-width: 900px; margin-top: 18px; font-size: 14px; line-height: 1.6; color: var(--muted); }
+  .when-who b { color: var(--text); font-weight: 600; }
+  .col i { display: block; width: min(24px, 100%); height: var(--h); background: var(--context); border-radius: 4px 4px 0 0; }
+  .col.best i { background: var(--gold); }
+  .col b { position: absolute; bottom: calc(var(--h) + 4px); font-size: 11px; font-weight: 600; }
+  .col:hover i { filter: brightness(1.3); }
+  .col:hover::after {
+    content: attr(data-tip); position: absolute; bottom: calc(100% + 6px); left: 50%; transform: translateX(-50%); z-index: 3;
+    padding: 6px 9px; white-space: nowrap; font-size: 12px; color: var(--text); background: var(--panel); border: 1px solid var(--border); pointer-events: none;
+  }
+  .col.tip-l:hover::after { left: 0; transform: none; }
+  .col.tip-r:hover::after { left: auto; right: 0; transform: none; }
+  .ticks { display: flex; gap: 2px; margin-top: 5px; }
+  .ticks span { flex: 1; min-width: 0; font-size: 10px; color: var(--muted); text-align: center; white-space: nowrap; }
+
+  /* a match opens for more: an i in the gap to its right, so the box keeps its two lines. the tap area is
+     wider than the dot */
+  .m { position: relative; }
+  .m-open {
+    position: absolute; left: calc(100% + 4px); top: 50%; translate: 0 -50%; display: grid; place-items: center;
+    width: 18px; height: 18px; padding: 0; border: 0; background: none;
+    color: var(--muted); font: italic 600 12px/1 Georgia, serif; cursor: pointer;
+  }
+  .m-open::before { content: ''; position: absolute; inset: -8px; }
+  .m-open:hover, .m-open:focus-visible { color: var(--gold); outline: none; }
+
+  /* the match, opened: the two of them facing each other, their odds, then what's behind it */
+  .md { width: min(580px, calc(100% - 32px)); max-height: calc(100% - 48px); padding: 0; border: 1px solid var(--border); background: var(--panel); color: var(--text); }
+  .md::backdrop { background: rgba(0, 0, 0, 0.7); }
+  .md-in { position: relative; padding: 24px 28px 26px; }
+  .md-close {
+    position: absolute; top: 8px; right: 8px; display: grid; place-items: center; width: 40px; height: 40px;
+    padding: 0; border: 0; background: none; color: var(--muted); cursor: pointer;
+  }
+  .md-close:hover { color: var(--text); }
+  .md-close svg { width: 22px; height: 22px; }
+  .md h2 { margin: 0 0 18px; font-family: Archivo, system-ui, sans-serif; font-weight: 600; font-size: 13px; color: var(--accent); letter-spacing: 0; }
+  .md-vs { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 16px; }
+  .md-p { display: flex; flex-direction: column; align-items: center; gap: 4px; min-width: 0; text-align: center; color: var(--text); text-decoration: none; }
+  .md-p .face { width: 56px; height: 56px; margin-bottom: 4px; }
+  .md-p .nm { max-width: 100%; font-size: 16px; font-weight: 600; }
+  .md-p:hover .nm { color: var(--gold); }
+  .md-p .small { font-size: 12px; }
+  .md-odds { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 12px; margin: 18px 0 4px; }
+  .md-odds b { font-family: var(--display); font-weight: 400; font-size: 26px; line-height: 1; }
+  .md-split { display: flex; gap: 2px; height: 10px; }
+  .md-split .a { background: var(--series-1); border-radius: 4px 0 0 4px; }
+  .md-split .b { background: var(--series-2); border-radius: 0 4px 4px 0; }
+  .md-note { text-align: center; margin-bottom: 14px; }
+  .md-row { display: grid; grid-template-columns: minmax(0, 1fr) 120px minmax(0, 1fr); align-items: center; gap: 10px; padding: 8px 0; border-top: 1px solid var(--border); font-size: 14px; }
+  .md-row > :first-child { text-align: right; }
+  .md-row > :nth-child(2) { text-align: center; font-size: 12px; color: var(--muted); }
+  .md-row .small { display: block; }
+  .md-fights { margin-top: 6px; }
+  .md-fight { display: flex; justify-content: space-between; gap: 12px; padding: 4px 0; font-size: 13px; color: var(--muted); }
+  .md-fight b { color: var(--text); font-weight: 600; }
 
   /* who wins it, a bar each */
   .odds { max-width: 640px; margin-bottom: 30px; }
@@ -125,6 +204,7 @@
   .odds-bar span { display: block; height: 100%; background: var(--series-1); border-radius: 0 4px 4px 0; }
 
   @media (max-width: 780px) {
+    .when { grid-template-columns: minmax(0, 1fr); }
     .page { padding: 16px 16px 24px; }
     .mark { font-size: 24px; }
     .roster { grid-template-columns: 1fr 1fr; column-gap: 16px; }
@@ -151,6 +231,7 @@
         </div>
         <button type="button" class="btn" id="allIn">Everyone</button>
         <button type="button" class="btn" id="allOut">No one</button>
+        <button type="button" class="btn" id="dropIdle" hidden>Take them out</button>
       </div>
       <div id="roster" class="roster"><div class="small">Loading…</div></div>
     </section>
@@ -172,6 +253,13 @@
           <button type="button" class="btn" id="reshuffle">Another split</button>
           <button type="button" class="btn" id="unpin" hidden>Clear pins</button>
         </span>
+        <span id="elimControls" class="controls" style="margin: 0" hidden>
+          <span class="seg" id="elimType" role="group" aria-label="Elimination">
+            <button type="button" data-elim="single" aria-pressed="true">Single</button>
+            <button type="button" data-elim="double" aria-pressed="false">Double</button>
+          </span>
+          <button type="button" class="btn" id="clearResults" hidden>Clear results</button>
+        </span>
       </div>
       <div id="formatBody"></div>
     </section>
@@ -181,8 +269,27 @@
       <div id="serverTable" class="tbl"></div>
       <div class="small note">Bold is home, their best ping. A dash is never played there. Averages only count who's played there.</div>
     </section>
+    <section class="after">
+      <h2>When</h2>
+      <p class="finding" id="whenFinding"></p>
+      <div class="when">
+        <div><h3>Hour, your time</h3><div id="whenHours"></div></div>
+        <div><h3>Day</h3><div id="whenDays"></div></div>
+      </div>
+      <div id="whenWho" class="when-who"></div>
+      <div class="small note">From the fights each player's log still keeps, the last 64 at most. For most that's only a few days.</div>
+    </section>
 
   </main>
+
+  <dialog id="match" class="md" aria-labelledby="mdTitle">
+    <div class="md-in">
+      <button type="button" class="md-close" id="mdClose" aria-label="Close">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
+      </button>
+      <div id="mdBody"></div>
+    </div>
+  </dialog>
 
   <footer class="page-footer">
     <p class="small-p">
@@ -193,7 +300,7 @@
   </footer>
 
 <script type="module">
-  import { $, players, byId, loadBoard, loadNames, applyNames, headshots, playerLabel, expected, median, sum, isUnknownSeg, START } from '/ROWA/profile.js?v=<!--#vRowa-->';
+  import { $, players, byId, loadBoard, loadNames, applyNames, headshots, playerLabel, expected, median, sum, isUnknownSeg, START, daysAgo } from '/ROWA/profile.js?v=<!--#vRowa-->';
   import { ratingError } from '/ROWA/playstyle.js';
 
   // what was picked last time, kept on this device. it holds who's out rather than who's in, so
@@ -201,13 +308,19 @@
   const KEY = 'rowaTourny';
   const saved = (() => { try { return JSON.parse(localStorage.getItem(KEY)) || {}; } catch { return {}; } })();
   const out = new Set(saved.out || []);
-  const state = { format: saved.format === 'elim' ? 'elim' : 'teams', teams: saved.teams || 2, split: 0, by: saved.by === 'peak' ? 'peak' : 'now' };
+  const state = {
+    format: saved.format === 'elim' ? 'elim' : 'teams', teams: saved.teams || 2, split: 0, by: saved.by === 'peak' ? 'peak' : 'now',
+    elim: saved.elim === 'double' ? 'double' : 'single'
+  };
   // the teams on screen as ids, and what they were split for, so a reload shows the same teams. pins
   // hold a player to a team by its number
   let teamIds = saved.teamIds || null, teamKey = saved.teamKey || '';
   const pins = new Map(Object.entries(saved.pins || {}));
+  // the bracket's draw as ids in seed order, who won each match so far as match id to their id, and
+  // who and which kind of bracket it's for. the draw is kept once made, so ratings moving mid tourny don't reseed it
+  let draw = saved.draw || null, results = saved.results || {}, elimKey = saved.elimKey || '';
   const save = () => localStorage.setItem(KEY, JSON.stringify({
-    out: [...out], format: state.format, teams: state.teams, by: state.by, teamIds, teamKey, pins: Object.fromEntries(pins)
+    out: [...out], format: state.format, teams: state.teams, by: state.by, elim: state.elim, teamIds, teamKey, pins: Object.fromEntries(pins), draw, results, elimKey
   }));
 
   // the highest point on their rating graph: the rating going into each fight the game keeps, and the one
@@ -253,16 +366,24 @@
   }
 
   // ---- who's in ----
+  // days since they last left a game, off the save. a week or more and they're flagged, they may not show
+  const IDLE = 7;
+  const away = p => p.raw.meta?.last ? daysAgo(p.raw.meta.last) : null;
+  const idle = p => away(p) >= IDLE;
   function renderCount() {
-    const n = inPlay().length;
-    $('rosterFinding').innerHTML = `<b>${n}</b> of ${players.length} in.` + (state.by === 'peak' ? ' Showing peaks.' : '');
+    const field = inPlay(), n = field.length, gone = field.filter(idle).length;
+    $('rosterFinding').innerHTML = `<b>${n}</b> of ${players.length} in.` + (state.by === 'peak' ? ' Showing peaks.' : '') +
+      (gone ? ` ${gone} ${gone === 1 ? "hasn't" : "haven't"} played in a week.` : '');
+    $('dropIdle').hidden = !gone;
   }
   function renderRoster() {
     renderCount();
     const el = $('roster');
-    el.innerHTML = ranked().map(p => row(p, num(p), 'button', `type="button" data-pid="${p.id}" aria-pressed="${!out.has(p.id)}"`)).join('');
+    el.innerHTML = ranked().map(p => row(p, (idle(p) ? `<span class="idle" title="last played ${away(p)} days ago">${away(p)}d</span>` : '') + num(p),
+      'button', `type="button" data-pid="${p.id}" aria-pressed="${!out.has(p.id)}"`)).join('');
     fillFaces(el);
   }
+  $('dropIdle').onclick = () => { players.filter(idle).forEach(p => out.add(p.id)); renderRoster(); changed(); };
   // a click flips the one button, so faces don't blink back in on every pick
   $('roster').addEventListener('click', e => {
     const b = e.target.closest('[data-pid]');
@@ -293,13 +414,8 @@
   // the pick is the region most of them call home, the region a profile says they play from. a ping
   // is only known where someone has played, so a count of homes covers everyone and a guessed ping
   // would not: a missing one guessed off the rest of the board was 15 to 36ms out
-  function renderServer() {
-    const field = inPlay();
-    if (!field.length) {
-      $('serverFinding').textContent = "Nobody's in.";
-      $('serverTable').innerHTML = '';
-      return;
-    }
+  // the server and what it's picked off, shared with the bracket's pings
+  function serverFor(field) {
     const homes = new Map();
     for (const p of field) if (!isUnknownSeg(p.primaryRegion)) homes.set(p.primaryRegion, [...homes.get(p.primaryRegion) || [], p]);
     const pings = new Map(field.map(p => [p, pingsOf(p)]));
@@ -310,8 +426,16 @@
     const all = new Set([...homes.keys(), ...[...pings.values()].flatMap(Object.keys)]);
     const played = r => field.filter(p => pings.get(p)[r]).length;
     const regions = [...all].sort((a, b) => (homes.get(b)?.length || 0) - (homes.get(a)?.length || 0) || played(b) - played(a) || typical(a) - typical(b));
-    const pick = homes.size ? regions[0] : null;
-
+    return { homes, pings, regions, pick: homes.size ? regions[0] : null };
+  }
+  function renderServer() {
+    const field = inPlay();
+    if (!field.length) {
+      $('serverFinding').textContent = "Nobody's in.";
+      $('serverTable').innerHTML = '';
+      return;
+    }
+    const { homes, pings, regions, pick } = serverFor(field);
     const n = field.length;
     $('serverFinding').innerHTML = !pick ? 'No regions on record.' : `<b>${pick}</b>, home to ${homes.get(pick).length} of ${n}.`;
 
@@ -330,6 +454,66 @@
       }).join('')}</tr>`).join('')}</tbody>
     </table>`;
   }
+
+  // ---- when ----
+  // when they play, off the time of every fight their logs keep, up to 64 each. an hour counts anyone who's
+  // fought within an hour of it, on any day, since a tourny runs a while and nobody starts on the hour.
+  // hours and days are in this browser's time zone. a week of hour slots was tried and is too thin: most
+  // logs cover two or three days, so it'd show last weekend rather than anyone's habits
+  const HOUR = h => `${h % 12 || 12}${h < 12 ? 'am' : 'pm'}`;
+  const DAYS = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
+  const DAYS_LONG = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'];
+  // the hour or day picked to see who's played then, the best hour to start with
+  let whenPick = null;
+  let whenData = null;
+  function renderWhen() {
+    const field = inPlay().filter(p => p.log?.fights.length);
+    // who's played in each hour and on each day
+    const hours = Array.from({ length: 24 }, () => new Set()), days = Array.from({ length: 7 }, () => new Set());
+    for (const p of field) for (const f of p.log.fights) {
+      const d = new Date(f.time * 1000), h = d.getHours();
+      [h + 23, h, h + 1].forEach(x => hours[x % 24].add(p));
+      days[(d.getDay() + 6) % 7].add(p);
+    }
+    const n = field.length;
+    if (!n) {
+      $('whenFinding').textContent = 'No fights on record for them.';
+      $('whenHours').innerHTML = $('whenDays').innerHTML = $('whenWho').innerHTML = '';
+      return;
+    }
+    const most = list => list.reduce((b, x, i) => x.size > list[b].size ? i : b, 0);
+    const bestH = most(hours), bestD = most(days);
+    whenData = { field, hours, days };
+    if (!whenPick) whenPick = { kind: 'h', i: bestH };
+    $('whenFinding').innerHTML = `Around <b>${HOUR(bestH)}</b> your time, ${hours[bestH].size} of ${n} have played then, ${days[bestD].size} on <b>${DAYS_LONG[bestD]}s</b>.`;
+    // a column a slot, its height the share of them, out of everyone so a short column means few
+    const strip = (kind, sets, best, label, tick) => `<div class="cols">${sets.map((set, i) => `<button type="button" data-when="${kind}:${i}"
+        class="col${i === best ? ' best' : ''}${whenPick.kind === kind && whenPick.i === i ? ' sel' : ''}${i < 2 ? ' tip-l' : i > sets.length - 3 ? ' tip-r' : ''}"
+        style="--h:${(set.size / n * 100).toFixed(1)}%" data-tip="${label(i)}, ${set.size} of ${n}" aria-label="${label(i)}, ${set.size} of ${n}"><i></i>${i === best ? `<b>${set.size}</b>` : ''}</button>`).join('')}</div>
+      <div class="ticks">${sets.map((_, i) => `<span>${tick(i)}</span>`).join('')}</div>`;
+    $('whenHours').innerHTML = strip('h', hours, bestH, HOUR, i => i % 3 ? '' : HOUR(i));
+    $('whenDays').innerHTML = strip('d', days, bestD, i => DAYS[i], i => DAYS[i]);
+    renderWho();
+  }
+  // who has played at the picked hour or on the picked day, and who hasn't, so you know who a time leaves out
+  function renderWho() {
+    const { field, hours, days } = whenData, { kind, i } = whenPick;
+    const set = (kind === 'h' ? hours : days)[i];
+    const when = kind === 'h' ? `Around ${HOUR(i)}` : `On ${DAYS_LONG[i]}s`;
+    const names = list => list.map(p => `<span data-uid="${p.id}">${playerLabel(p.id)}</span>`).join(', ');
+    const missing = field.filter(p => !set.has(p));
+    $('whenWho').innerHTML = `<b>${when}</b>, ${set.size} of ${field.length}. ` +
+      (missing.length ? `Not played then: ${names(missing)}.` : 'All of them have played then.');
+  }
+  document.querySelector('.when').addEventListener('click', e => {
+    const b = e.target.closest('[data-when]');
+    if (!b) return;
+    const [kind, i] = b.dataset.when.split(':');
+    whenPick = { kind, i: +i };
+    document.querySelectorAll('.col.sel').forEach(c => c.classList.remove('sel'));
+    b.classList.add('sel');
+    renderWho();
+  });
 
   // ---- teams ----
   // the game's own team maths (rating.sideRating): a side is 400 log10 of the sum of 10^(r/400), the
@@ -401,6 +585,7 @@
     const field = inPlay(), body = $('formatBody');
     const most = Math.floor(field.length / 2);
     $('teamControls').hidden = most < 2;
+    $('elimControls').hidden = true;
     if (most < 2) {
       $('formatFinding').textContent = 'Needs 4+ players.';
       body.innerHTML = '';
@@ -650,75 +835,361 @@
   }
   const ROUND = (left) => left === 2 ? 'Final' : left === 4 ? 'Semifinals' : left === 8 ? 'Quarterfinals' : `Round of ${left}`;
 
-  // one fight a match at the 1v1 odds, the curve the fight logs fit. reach[r][i] is the chance whoever
-  // starts in spot i wins their first r rounds. a spot with no one in it is a bye
+  // a bracket is its matches in an order they can be played, each fed two ways: a spot in the draw, or the
+  // winner or loser of an earlier match. single elimination is the winners' side alone. double adds the
+  // losers' side, where a first loss sends you, and a grand final between the two sides' winners, played
+  // again if the losers' side wins it, since that's the other one's first loss
+  function buildBracket(size, double) {
+    const ms = [];
+    const add = (id, col, title, feeds) => ms.push({ id, col, title, feeds });
+    const k = Math.log2(size);
+    for (let r = 1; r <= k; r++) for (let m = 0; m < size / 2 ** r; m++)
+      add(`W${r}:${m}`, `W${r}`, double && r === k ? 'Winners final' : ROUND(size / 2 ** (r - 1)),
+        r === 1 ? [{ seed: 2 * m }, { seed: 2 * m + 1 }] : [{ win: `W${r - 1}:${2 * m}` }, { win: `W${r - 1}:${2 * m + 1}` }]);
+    if (!double) return ms;
+    // the losers' side, a round among themselves then a round against who just lost on the winners'
+    // side, who come in reversed every other time so two that just met don't meet again
+    let best = { lose: `W${k}:0` };
+    if (k >= 2) {
+      const last = 2 * (k - 1), title = r => r === last ? 'Losers final' : `Losers ${r}`;
+      for (let m = 0; m < size / 4; m++) add(`L1:${m}`, 'L1', title(1), [{ lose: `W1:${2 * m}` }, { lose: `W1:${2 * m + 1}` }]);
+      for (let j = 1; j < k; j++) {
+        const n = size / 2 ** (j + 1);
+        for (let m = 0; m < n; m++) add(`L${2 * j}:${m}`, `L${2 * j}`, title(2 * j), [{ win: `L${2 * j - 1}:${m}` }, { lose: `W${j + 1}:${j % 2 ? n - 1 - m : m}` }]);
+        if (j < k - 1) for (let m = 0; m < n / 2; m++) add(`L${2 * j + 1}:${m}`, `L${2 * j + 1}`, title(2 * j + 1), [{ win: `L${2 * j}:${2 * m}` }, { win: `L${2 * j}:${2 * m + 1}` }]);
+      }
+      best = { win: `L${last}:0` };
+    }
+    add('G1', 'G1', 'Grand final', [{ win: `W${k}:0` }, best]);
+    add('G2', 'G2', 'Reset', [{ reset: 0 }, { reset: 1 }]);
+    return ms;
+  }
+
+  // what's settled: who's on each side of a match and who won it, as far as the results go. ok is false
+  // where it isn't known yet, an id of null is a bye, or a reset that isn't needed
+  function settle(ms, spots) {
+    const at = new Map(ms.map((m, i) => [m.id, i])), out = [];
+    const NO = { ok: false };
+    for (const m of ms) {
+      const sides = m.feeds.map(f => {
+        if (f.seed != null) return { ok: true, id: spots[f.seed]?.id ?? null };
+        if (f.win) return out[at.get(f.win)].w;
+        if (f.lose) return out[at.get(f.lose)].l;
+        const g1 = out[at.get('G1')];
+        return !g1.w.ok ? NO : g1.w.id === g1.sides[1].id ? g1.sides[f.reset] : { ok: true, id: null };
+      });
+      let w = NO, l = NO;
+      if (sides.every(x => x.ok)) {
+        const [a, b] = sides.map(x => x.id);
+        if (a == null || b == null) { w = { ok: true, id: a ?? b }; l = { ok: true, id: null }; }
+        else if (results[m.id]) { w = { ok: true, id: results[m.id] }; l = { ok: true, id: results[m.id] === a ? b : a }; }
+      }
+      out.push({ sides, w, l });
+    }
+    return out;
+  }
+
+  // the chances: for each match the chance each player is on each side of it and the chance they win it,
+  // and each player's chance of winning the lot. single elimination is worked out exactly, the two sides of
+  // a match never share a player. double can't be, a loss can send someone on to meet who beat them, so it's
+  // played out 10000 times, with one fixed seed so it's the same every time it's drawn. that's good to about
+  // a point and about 30ms a click, 20000 was twice that for nothing the whole numbers on screen would show
+  function chances(ms, spots, ids) {
+    const n = ids.length, ix = new Map(ids.map((id, i) => [id, i])), at = new Map(ms.map((m, i) => [m.id, i]));
+    const E = new Float64Array(n * n);
+    for (let i = 0; i < n; i++) for (let j = 0; j < n; j++) E[i * n + j] = expected(num(byId.get(ids[i])), num(byId.get(ids[j])));
+    const res = ms.map(m => results[m.id] ? ix.get(results[m.id]) : -1);
+    const seedOf = f => spots[f.seed] ? ix.get(spots[f.seed].id) : -1;
+
+    if (!ms.some(m => m.feeds.some(f => f.lose || f.reset != null))) {
+      const side = [], win = [];
+      ms.forEach((m, mi) => {
+        const [A, B] = m.feeds.map(f => {
+          if (f.win) return win[at.get(f.win)];
+          const d = new Float64Array(n), i = seedOf(f);
+          if (i >= 0) d[i] = 1;
+          return d;
+        });
+        const a = sum(A), b = sum(B), w = new Float64Array(n);
+        if (res[mi] >= 0) w[res[mi]] = 1;
+        else if (!a || !b) w.set(a ? A : B);
+        else for (let i = 0; i < n; i++) {
+          let s = 0;
+          if (A[i]) { for (let j = 0; j < n; j++) s += B[j] * E[i * n + j]; w[i] += A[i] * s; }
+          else if (B[i]) { for (let j = 0; j < n; j++) s += A[j] * E[i * n + j]; w[i] += B[i] * s; }
+        }
+        side.push([A, B]);
+        win.push(w);
+      });
+      return { side, win, champ: win.at(-1), E };
+    }
+
+    const N = 10000, random = rng(7), M = ms.length, g1 = at.get('G1'), g2 = at.get('G2');
+    const side = ms.map(() => [new Float64Array(n), new Float64Array(n)]), win = ms.map(() => new Float64Array(n)), champ = new Float64Array(n);
+    // each feed as a kind and a value, flat so the loop below stays cheap: 0 a spot's player, 1 a match's
+    // winner, 2 its loser, 3 a grand final side. a match already played is only counted, never rolled
+    const kind = new Int8Array(2 * M), from = new Int32Array(2 * M);
+    ms.forEach((m, mi) => m.feeds.forEach((f, k) => {
+      [kind[2 * mi + k], from[2 * mi + k]] = f.seed != null ? [0, seedOf(f)] : f.win ? [1, at.get(f.win)] : f.lose ? [2, at.get(f.lose)] : [3, f.reset];
+    }));
+    const W = new Int32Array(M), L = new Int32Array(M), S = new Int32Array(2 * M);
+    // pair counts each pairing a match sees: a greyed match shows its likeliest pairing, not each side's
+    // likeliest player, who can be the same one, as the grand final's two sides often are
+    const sides = new Float64Array(2 * M * n), wins = new Float64Array(M * n), won = new Float64Array(n), pair = new Float64Array(M * n * n);
+    for (let s = 0; s < N; s++) {
+      for (let mi = 0, q = 0; mi < M; mi++) {
+        for (let k = 0; k < 2; k++, q++) {
+          const t = kind[q], v = from[q];
+          S[q] = t === 0 ? v : t === 1 ? W[v] : t === 2 ? L[v] : W[g1] === S[2 * g1 + 1] ? S[2 * g1 + v] : -1;
+        }
+        const a = S[2 * mi], b = S[2 * mi + 1];
+        let w;
+        if (a < 0 || b < 0) w = a < 0 ? b : a;
+        else if (res[mi] === a || res[mi] === b) w = res[mi];
+        else w = random() < E[a * n + b] ? a : b;
+        W[mi] = w;
+        L[mi] = a < 0 || b < 0 ? -1 : w === a ? b : a;
+        if (a >= 0) sides[2 * mi * n + a]++;
+        if (b >= 0) sides[(2 * mi + 1) * n + b]++;
+        if (w >= 0) wins[mi * n + w]++;
+        if (a >= 0 && b >= 0) pair[(mi * n + a) * n + b]++;
+      }
+      const c = S[2 * g2] >= 0 ? W[g2] : W[g1];
+      if (c >= 0) won[c]++;
+    }
+    ms.forEach((_, mi) => {
+      for (let i = 0; i < n; i++) {
+        side[mi][0][i] = sides[2 * mi * n + i] / N;
+        side[mi][1][i] = sides[(2 * mi + 1) * n + i] / N;
+        win[mi][i] = wins[mi * n + i] / N;
+      }
+    });
+    for (let i = 0; i < n; i++) champ[i] = won[i] / N;
+    return { side, win, champ, E, pair };
+  }
+
+  // the bracket on screen, for the clicks
+  let shownBracket = null;
+
+  // their fights against each other off both logs, as on /rowa2's versus. a kill sits in the winner's log as
+  // a win and the loser's as a loss at the same second, so a fight is one time and one winner. the game keeps
+  // 8 against any one opponent, so it's their recent record and not all of it. it's shown, not counted in the
+  // odds: on the logs it didn't call fights any better than the ratings, which count those fights already
+  // as [a's wins, b's wins, the fights newest first as { time, aWon }]
+  function headToHead(a, b) {
+    const fights = new Map();
+    for (const r of a.log?.fights || []) if (r.opp === b.id) fights.set(`${r.time}:${r.win}`, { time: r.time, aWon: r.win });
+    for (const r of b.log?.fights || []) if (r.opp === a.id) fights.set(`${r.time}:${!r.win}`, { time: r.time, aWon: !r.win });
+    const list = [...fights.values()].sort((x, y) => y.time - x.time);
+    const aWon = list.filter(f => f.aWon).length;
+    return [aWon, list.length - aWon, list];
+  }
+
   function renderElim() {
-    const field = inPlay(), body = $('formatBody');
+    let field = inPlay();
+    const body = $('formatBody');
     $('teamControls').hidden = true;
+    $('elimControls').hidden = field.length < 2;
+    document.querySelectorAll('#elimType button').forEach(b => b.setAttribute('aria-pressed', b.dataset.elim === state.elim));
     if (field.length < 2) {
       $('formatFinding').textContent = 'Needs 2+ players.';
       body.innerHTML = '';
       return;
     }
+    // a new draw, with no results, only when who's in, the rating it runs on or the kind of bracket changes
+    const key = `${state.elim}|${state.by}|${field.map(p => p.id).sort().join()}`;
+    if (elimKey !== key || !draw) { draw = field.map(p => p.id); results = {}; elimKey = key; save(); }
+    field = draw.map(id => byId.get(id));
+
+    const double = state.elim === 'double';
     const size = 2 ** Math.ceil(Math.log2(field.length));
     const spots = seedOrder(size).map(s => field[s - 1] || null);
-    const seed = new Map(field.map((p, i) => [p, i + 1]));
-    const rounds = Math.log2(size);
-    const reach = [spots.map(p => p ? 1 : 0)];
-    for (let r = 1; r <= rounds; r++) {
-      const g = 2 ** r, half = g / 2, prev = reach[r - 1];
-      reach.push(spots.map((p, i) => {
-        if (!p) return 0;
-        const from = Math.floor(i / g) * g + (i % g < half ? half : 0);
-        let win = 0, there = 0;
-        for (let j = from; j < from + half; j++) if (spots[j]) { there += prev[j]; win += prev[j] * expected(num(p), num(spots[j])); }
-        return prev[i] * (there ? win : 1);
-      }));
-    }
+    const seed = new Map(field.map((p, i) => [p.id, i + 1]));
+    const ms = buildBracket(size, double);
+    const known = settle(ms, spots);
+    const ids = field.map(p => p.id), ix = new Map(ids.map((id, i) => [id, i]));
+    const ch = chances(ms, spots, ids);
+    const server = serverFor(field).pick;
+    shownBracket = { ms, known, server, seed, sides: mi => [sideOf(mi, 0), sideOf(mi, 1)] };
 
-    const champs = spots.map((p, i) => ({ p, c: reach[rounds][i] })).filter(x => x.p).sort((a, b) => b.c - a.c);
+    const champs = field.map((p, i) => ({ p, c: ch.champ[i] })).sort((a, b) => b.c - a.c);
     const byes = size - field.length;
-    // only a bye is a sure thing, a fight never quite is
+    // only a bye or a played match is a sure thing, a fight never quite is
     const pct = c => c === 1 ? '100%' : c >= 0.995 ? '99%' : c < 0.005 ? '<1%' : Math.round(c * 100) + '%';
-    $('formatFinding').innerHTML = (byes ? `Top ${byes} get a bye. ` : '') +
-      `${name(champs[0].p)} wins it ${pct(champs[0].c)}` + (champs[1] ? `, ${name(champs[1].p)} ${pct(champs[1].c)}.` : '.');
+    const played = Object.keys(results).length;
+    // the winner: of the reset if it was needed and played, else of the last match that was
+    const g2 = known.at(-1), g1 = known.at(double ? -2 : -1);
+    const champ = double ? (g2.sides.every(x => x.ok && x.id) ? (g2.w.ok ? g2.w.id : null) : g2.sides[0].ok ? g1.w.id : null) : (g1.w.ok ? g1.w.id : null);
+    $('clearResults').hidden = !played;
+    // one line that stays one line as results come in, so nothing under it jumps. the hints sit over the bracket
+    $('formatFinding').innerHTML = champ ? `${name(byId.get(champ))} won it.`
+      : `${name(champs[0].p)} wins it ${pct(champs[0].c)}` + (champs[1] ? `, ${name(champs[1].p)} ${pct(champs[1].c)}.` : '.');
 
-    const shown = champs.filter(x => x.c >= 0.01);
-    const odds = `<div class="odds">${shown.map(({ p, c }) => `<div class="odds-row">
+    // always the top 8, so a result reorders the rows rather than adding or dropping some. anyone knocked out is out
+    const shown = champs.slice(0, 8);
+    const odds = `<div class="odds">${shown.map(({ p, c }) => `<div class="odds-row" data-odds="${p.id}">
         <span class="face">${face(p.id)}</span>
         <span class="nm" data-uid="${p.id}">${playerLabel(p.id)}</span>
         <span class="odds-bar"><span style="width:${c / champs[0].c * 100}%"></span></span>
-        <span>${pct(c)}</span>
+        <span${c ? '' : ' class="muted"'}>${c ? pct(c) : 'out'}</span>
       </div>`).join('')}
-      ${champs.length > shown.length ? `<div class="small note">${champs.length - shown.length} more under 1%.</div>` : ''}</div>`;
+      ${champs.length > shown.length ? `<div class="small note">${champs.length - shown.length} more below them.</div>` : ''}</div>`;
 
-    // round one as drawn, past it the one most likely to have made it to each spot
-    const side = (r, from) => {
-      if (r === 1) {
-        const p = spots[from];
-        return p ? { p, c: reach[1][from] } : null;
+    // a side of a match: whoever's settled there, else the one most likely to get there, greyed. c is a
+    // settled player's chance to win the match, or a greyed one's chance to get there
+    const sideOf = (mi, k) => {
+      const x = known[mi].sides[k], other = known[mi].sides[1 - k];
+      if (x.ok) {
+        if (!x.id) return null;
+        const i = ix.get(x.id);
+        const c = other.ok && other.id ? ch.E[i * ids.length + ix.get(other.id)] : ch.side[mi][k][i] ? ch.win[mi][i] / ch.side[mi][k][i] : 0;
+        return { p: byId.get(x.id), c, known: true };
       }
-      let at = from;
-      for (let j = from; j < from + 2 ** (r - 1); j++) if (reach[r - 1][j] > reach[r - 1][at]) at = j;
-      return spots[at] ? { p: spots[at], c: reach[r - 1][at] } : null;
+      const d = ch.side[mi][k], n = ids.length;
+      let top = -1;
+      if (ch.pair && !other.ok) {
+        // neither side settled and played out: the likeliest pairing, each with their own chance to get there
+        let most = 0;
+        for (let q = mi * n * n; q < (mi + 1) * n * n; q++) if (ch.pair[q] > most) { most = ch.pair[q]; top = k ? q % n : Math.floor(q / n) % n; }
+      }
+      if (top < 0) for (let i = 0; i < n; i++) if (d[i] > (top < 0 ? 0 : d[top])) top = i;
+      return top < 0 ? null : { p: byId.get(ids[top]), c: d[top], known: false };
     };
-    const line = (s, fav, bye) => !s ? '<div class="mp bye"><span></span><span>bye</span><span></span></div>'
-      : `<div class="mp${fav ? ' fav' : ''}"><span class="seed">${seed.get(s.p)}</span><span class="nm" data-uid="${s.p.id}">${playerLabel(s.p.id)}</span><span class="pc">${bye ? '' : pct(s.c)}</span></div>`;
-    let cols = '';
-    for (let r = 1; r <= rounds; r++) {
-      const g = 2 ** r, matches = [];
-      for (let m = 0; m < size / g; m++) {
-        const a = side(r, m * g), b = side(r, m * g + g / 2);
-        const bye = r === 1 && (!a || !b);
-        const favA = r === 1 && a && (!b || a.c >= 0.5);
-        matches.push(`<div class="m${r > 1 ? ' likely' : ''}">${line(a, favA, bye)}${line(b, r === 1 && b && !favA, bye)}</div>`);
-      }
-      cols += `<div class="round"><h3>${ROUND(size / 2 ** (r - 1))}</h3><div class="matches">${matches.join('')}</div></div>`;
-    }
-    body.innerHTML = odds + `<div class="small" style="margin-bottom: 14px">Later rounds show who's most likely to get there.</div>` +
-      `<div class="bracket">${cols}</div>`;
+    const matchHtml = (m, mi) => {
+      const sides = [sideOf(mi, 0), sideOf(mi, 1)];
+      const won = results[m.id];
+      const open = known[mi].sides.every(x => x.ok && x.id);
+      const line = (x, other) => {
+        if (!x) return `<div class="mp bye"><span></span><span>${m.col === 'G2' && known[mi].sides[0].ok ? 'not needed' : 'bye'}</span><span></span></div>`;
+        const cls = !x.known ? 'likely' : won ? (won === x.p.id ? 'won' : 'lost') : open && x.c >= 0.5 && (other.c < 0.5 || x === sides[0]) ? 'fav' : '';
+        const inner = `<span class="seed">${seed.get(x.p.id)}</span><span class="nm" data-uid="${x.p.id}">${playerLabel(x.p.id)}</span>` +
+          `<span class="pc">${won || !other ? '' : pct(x.c)}</span>`;
+        return open ? `<button type="button" class="mp ${cls}" data-win="${m.id}|${x.p.id}" data-line="${m.col}:${x.p.id}">${inner}</button>`
+          : `<div class="mp ${cls}" data-line="${m.col}:${x.p.id}">${inner}</div>`;
+      };
+      const [a, b] = sides;
+      return `<div class="m">${line(a, b)}${line(b, a)}${a && b ? `<button type="button" class="m-open" data-open="${mi}" aria-label="More on this match">i</button>` : ''}</div>`;
+    };
+    const cols = new Map();
+    ms.forEach((m, mi) => cols.set(m.col, [...cols.get(m.col) || [], matchHtml(m, mi)]));
+    const colsHtml = test => [...cols].filter(([c]) => test(c)).map(([c, html]) => `<div class="round"><h3>${ms.find(m => m.col === c).title}</h3>
+        <div class="matches">${html.join('')}</div></div>`).join('');
+    const hint = `<div class="small" style="margin-bottom: 14px">${byes ? `Top ${byes} get a bye. ` : ''}Click who won each match. Greyed names are who's most likely to get there.</div>`;
+    body.innerHTML = odds + hint + (double
+      ? `<h3 class="side-h">Winners</h3><div class="bracket dbl">${colsHtml(c => c[0] !== 'L')}</div>
+         <h3 class="side-h">Losers</h3><div class="bracket dbl">${colsHtml(c => c[0] === 'L')}</div>`
+      : `<div class="bracket">${colsHtml(() => true)}</div>`);
     fillFaces(body);
   }
+
+  // a click on a player in a match puts them through, a click on who already won takes it back. either way
+  // every match that follows from it is unplayed again, its players may have changed. the winner glides on
+  // to their next match and the loser down to theirs, and the odds rows to their new places
+  const glideKey = el => el.dataset.line ?? 'odds:' + el.dataset.odds;
+  const glideFrom = (change, from = new Map()) => {
+    const sel = '[data-line], [data-odds]';
+    const was = new Map([...document.querySelectorAll(sel)].map(el => [glideKey(el), el.getBoundingClientRect()]));
+    for (const [k, r] of from) was.set(k, r);
+    const bars = new Map([...document.querySelectorAll('[data-odds]')].map(el => [el.dataset.odds, el.querySelector('.odds-bar span').offsetWidth]));
+    change();
+    if (calm.matches) return;
+    for (const el of document.querySelectorAll(sel)) {
+      const old = was.get(glideKey(el));
+      if (!old) continue;
+      const now = el.getBoundingClientRect(), dx = old.left - now.left, dy = old.top - now.top;
+      if (Math.abs(dx) >= 1 || Math.abs(dy) >= 1) el.animate([{ transform: `translate(${dx}px, ${dy}px)` }, { transform: 'none' }], { duration: 300, easing: EASE });
+    }
+    for (const el of document.querySelectorAll('[data-odds]')) {
+      const bar = el.querySelector('.odds-bar span'), w = bars.get(el.dataset.odds);
+      if (w != null && w !== bar.offsetWidth) bar.animate([{ width: w + 'px' }, { width: bar.offsetWidth + 'px' }], { duration: 300, easing: EASE });
+    }
+  };
+  const feedsFrom = (m, id) => m.feeds.some(f => f.win === id || f.lose === id || (f.reset != null && id === 'G1'));
+  $('formatBody').addEventListener('click', e => {
+    const b = e.target.closest('[data-win]');
+    if (!b || !shownBracket) return;
+    const { ms } = shownBracket;
+    const [mid, id] = b.dataset.win.split('|');
+    const undo = results[mid] === id;
+    const after = new Set();
+    for (let next = [mid]; next.length;) next = ms.filter(m => !after.has(m.id) && next.some(x => feedsFrom(m, x))).map(m => (after.add(m.id), m.id));
+    after.forEach(x => delete results[x]);
+    delete results[mid];
+    if (!undo) results[mid] = id;
+    save();
+    // where they'll each be next starts where they were clicked
+    const from = new Map();
+    if (!undo) {
+      const other = [...b.parentElement.querySelectorAll('[data-win]')].find(x => x !== b);
+      const lostId = other?.dataset.win.split('|')[1];
+      for (const m of ms) for (const f of m.feeds) {
+        if (f.win === mid) from.set(`${m.col}:${id}`, b.getBoundingClientRect());
+        if (f.lose === mid && other) from.set(`${m.col}:${lostId}`, other.getBoundingClientRect());
+      }
+      if (mid === 'G1' && other) {
+        from.set(`G2:${id}`, b.getBoundingClientRect());
+        from.set(`G2:${lostId}`, other.getBoundingClientRect());
+      }
+    }
+    glideFrom(renderElim, from);
+  });
+  $('clearResults').onclick = () => { results = {}; save(); renderElim(); };
+
+  // ---- a match, opened ----
+  // the two of them, their odds if they meet, and what sits behind it: their record against each other,
+  // their ping on the server beside the one they're used to, and when they last played. names go to their pages
+  const dayFmt = new Intl.DateTimeFormat(undefined, { day: 'numeric', month: 'short' });
+  function openMatch(mi) {
+    const { ms, known, server, seed, sides } = shownBracket;
+    const m = ms[mi], [a, b] = sides(mi);
+    if (!a || !b) return;
+    const settled = a.known && b.known;
+    const c = expected(num(a.p), num(b.p));
+    const won = results[m.id];
+    const [x, y, fights] = headToHead(a.p, b.p);
+    const who = p => `<a class="md-p" href="/ROWA/${p.id}">
+        <span class="face">${face(p.id)}</span>
+        <span class="nm" data-uid="${p.id}">${playerLabel(p.id)}</span>
+        <span class="small">seed ${seed.get(p.id)} · ${num(p)}</span>
+      </a>`;
+    // the ping on the server, and under it their home's, so 86 reads as worse or better than they're used to
+    const ping = p => {
+      const here = server && pingsOf(p)[server], home = pingsOf(p)[p.primaryRegion];
+      const usual = home && p.primaryRegion !== server ? `<span class="small">${home}ms at home, ${p.primaryRegion}</span>` : '';
+      return here ? `<span><span class="${pingClass(here)}">${here}ms</span>${usual}</span>` : `<span class="muted">never played there${usual}</span>`;
+    };
+    const last = p => { const d = away(p); return d == null ? '<span class="muted">?</span>' : `<span${d >= IDLE ? ' class="idle"' : ''}>${d ? `${d} day${d === 1 ? '' : 's'} ago` : 'today'}</span>`; };
+    const nameOf = (aWon) => playerLabel((aWon ? a : b).p.id);
+    $('mdBody').innerHTML = `<h2 id="mdTitle">${m.title}${settled ? '' : ', if they meet'}</h2>
+      <div class="md-vs">${who(a.p)}${who(b.p)}</div>
+      ${won ? `<p class="md-note small"><b>${playerLabel(won)}</b> won this one.</p>` : `<div class="md-odds">
+        <b>${Math.round(c * 100)}%</b>
+        <span class="md-split"><span class="a" style="flex:${c}"></span><span class="b" style="flex:${1 - c}"></span></span>
+        <b>${Math.round((1 - c) * 100)}%</b>
+      </div>
+      <div class="md-note small">Chance to win, from the gap in rating</div>`}
+      <div class="md-row"><span>${x}</span><span>head to head</span><span>${y}</span></div>
+      ${server ? `<div class="md-row">${ping(a.p)}<span>ping on ${server}</span>${ping(b.p)}</div>` : ''}
+      <div class="md-row">${last(a.p)}<span>last played</span>${last(b.p)}</div>
+      ${fights.length ? `<div class="md-fights small">${fights.slice(0, 8).map(f => `<div class="md-fight"><span>${dayFmt.format(f.time * 1000)}</span><span><b>${nameOf(f.aWon)}</b> won</span></div>`).join('')}
+        <div class="small" style="margin-top: 6px">${fights.length > 8 ? `The last 8 of ${fights.length}. ` : ''}Only the fights the game still keeps. Not in the odds, they didn't call fights better than rating does.</div></div>`
+        : '<div class="small md-fights">They have never met, as far as the game still keeps.</div>'}`;
+    fillFaces($('mdBody'));
+    if (!$('match').open) $('match').showModal();
+  }
+  $('formatBody').addEventListener('click', e => {
+    const b = e.target.closest('[data-open]');
+    if (b) openMatch(+b.dataset.open);
+  });
+  $('mdClose').onclick = () => $('match').close();
+  $('match').addEventListener('click', e => { if (e.target === $('match')) $('match').close(); });
+  $('elimType').addEventListener('click', e => {
+    const b = e.target.closest('[data-elim]');
+    if (!b || b.dataset.elim === state.elim) return;
+    state.elim = b.dataset.elim;
+    save();
+    renderElim();
+  });
 
   // ---- format ----
   function renderFormat() {
@@ -737,6 +1208,7 @@
     save();
     renderCount();
     renderServer();
+    renderWhen();
     renderFormat();
   }
 
@@ -751,6 +1223,7 @@
   renderBy();
   renderRoster();
   renderServer();
+  renderWhen();
   renderFormat();
   // names swap in where they're already drawn, and later draws read them off playerLabel
   loadNames(players.map(p => p.id)).then(filled => { if (filled) applyNames(); });
