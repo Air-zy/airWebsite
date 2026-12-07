@@ -1,7 +1,8 @@
-// what the pages and the share card both read off a save: where they play from, their combat stats and the
-// playstyle groups those make. no dom in here: the pages get it through profile.js, and the share card
-// (routes/rblxapp/routes/rowaCard.js) imports it on the server, so a card and a profile name the same style.
-// the server loads it from a data: url, so it can't import anything itself
+// what the pages and the server both read off a save: where they play from, their combat stats, the
+// playstyle groups those make and their rating's give or take. no dom in here: the pages get it through
+// profile.js, and the server imports it (routes/api/rowa2/board.js), so the board ranks on the same error
+// the pages show and a share card names the same style a profile does. the server loads it from a data:
+// url, so it can't import anything itself
 
 export const sum = a => a.reduce((s, x) => s + x, 0);
 export const mean = a => a.length ? sum(a) / a.length : 0;
@@ -50,6 +51,59 @@ export function feintRate(s) {
 }
 // not all zero
 export const hasCombatData = s => Array.isArray(s) && s.flat().some(x => x > 0);
+
+// ---- rating: the fight log and how sure the game is of the number it solves from it ----
+// the chance the 400 curve gives a over b, the curve the game's rating solver fits
+export const expected = (a, b) => 1 / (1 + 10 ** ((b - a) / 400));
+// where a new player's rating starts, and what the solver pulls it back toward
+export const START = 1000;
+
+// the save's rating field is the game's fight log (ReplicatedStorage/Modules/rating), little endian, here
+// its bytes once unzipped. 6 bytes of header: u8 version, i16 elo carried over, u8 its weight, u16 lifetime
+// results. then records oldest first, at most 64 and at most 8 against any one opponent: f64 opponent id
+// (0 anonymous), i16 their rating, u8 their fights, u32 unix time, u8 result in bit 7 and weight below,
+// i8 team handicap / 4, and from version 2 on an i16 of their own rating going in. ratings are signed,
+// they can go below 0
+export function parseLog(b) {
+  if (b.length < 6) return null;
+  const dv = new DataView(b.buffer, b.byteOffset, b.byteLength);
+  const size = b[0] >= 2 ? 19 : 17;
+  const fights = [];
+  for (let o = 6; o + size <= b.length; o += size) {
+    fights.push({
+      opp: String(dv.getFloat64(o, true)),
+      oppRating: dv.getInt16(o + 8, true),
+      oppFights: b[o + 10],
+      time: dv.getUint32(o + 11, true),
+      win: !!(b[o + 15] & 128),
+      weight: b[o + 15] & 127,
+      handicap: dv.getInt8(o + 16) * 4,
+      before: size === 19 ? dv.getInt16(o + 17, true) : null
+    });
+  }
+  return { version: b[0], carried: dv.getInt16(1, true), carriedWeight: b[3], results: dv.getUint16(4, true), fights };
+}
+
+// how sure the game is of a rating, one standard error. the solver fits the 400 curve to the log, each
+// fight at its weight, the team handicap on their own side, and a fight against someone under 10 fights
+// in counting for that share of one. on top sits a pull worth 2 drawn fights toward START, or toward the
+// carried elo worth 2 + its weight, the extra fading out over the first 30 fights. none of that is
+// written down anywhere: replaying the logs' stored ratings pinned it, and it gives the handover's own
+// +-178 for a fresh 20-0. the error is 400 / ln 10 over the root of the information at the rating.
+// the board ranks on the rating less this, see players in routes/api/rowa2/board.js
+export function ratingError(log, rating) {
+  if (!log?.fights.length) return null;
+  let info = 0;
+  for (const f of log.fights) {
+    const e = expected(rating + f.handicap, f.oppRating);
+    info += f.weight / 127 * Math.min(1, f.oppFights / 10) * e * (1 - e);
+  }
+  const toward = log.carriedWeight ? log.carried : START;
+  const pull = 2 + log.carriedWeight * Math.max(0, 1 - log.fights.length / 30);
+  const e = expected(rating, toward);
+  info += pull * e * (1 - e);
+  return Math.round(400 / Math.LN10 / Math.sqrt(info));
+}
 
 // ---- playstyles: the top 16 cut in half twice, each time on the combat stat they differ on most ----
 export const STYLE_TOP = 16;

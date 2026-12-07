@@ -10,13 +10,8 @@ let resvg = null;
 try { resvg = require('@resvg/resvg-js'); } catch (err) { console.error('[rowa card] no resvg, no cards:', err.message); }
 const { idtoname } = require('../rblxutils');
 const { esc } = require('../rowautils');
-const { playerSave, players } = require('../../api/rowa2/board.js');
+const { playerSave, players, shared: playstyle } = require('../../api/rowa2/board.js');
 const { cardFigure } = require('./avatarLookup.js');
-
-// the pages' own playstyle code, so the card names the style the profile does. it's an es module and this is
-// commonjs, a data: url imports it on any node
-const playstyle = fs.promises.readFile(path.join(__dirname, '../../../public/ROWA/playstyle.js'), 'utf8')
-  .then(src => import('data:text/javascript;base64,' + Buffer.from(src).toString('base64')));
 
 // the name of the playstyle group a save falls in, worked out against the board the way loadBoard does. the
 // groups are built once per board list, players() hands back the same one until it refreshes. null without one

@@ -3,16 +3,16 @@
 // with ?v=, and r6.js below gets the same one, so a changed r6.js comes with a changed url here too
 import Chart from 'https://cdn.jsdelivr.net/npm/chart.js@4.4.1/auto/+esm';
 import { decompress as zstdDecompress } from 'https://esm.sh/fzstd@0.1.1';
-// helpers, where they play from, combat stats and playstyles, shared with the server's share card.
+// helpers, where they play from, combat stats, playstyles and the rating's error, shared with the server.
 // the pages' import map adds the ?v
 import {
   sum, mean, median, cap, clientPlace, statLabels, DEF_LABELS, ATK_LABELS, combatDmg, combatShares, feintCounts, feintRate, hasCombatData,
-  STYLE_TOP, STYLE_STATS, styleVecOf, styleAvg as styleAvgOf, buildStyles
+  expected, START, parseLog, ratingError, STYLE_TOP, STYLE_STATS, styleVecOf, styleAvg as styleAvgOf, buildStyles
 } from '/ROWA/playstyle.js';
 
 const V = new URL(import.meta.url).searchParams.get('v') || '';
 
-// everyone on the ranked board in board order, each with their rank on it. loadBoard fills it, the same
+// everyone on the ranked board in the server's order, rating less its error, each with their rank on it. loadBoard fills it, the same
 // array everywhere since an import is live
 const players = [];
 const byId = new Map();
@@ -59,11 +59,6 @@ function parseNum(v) {
   const s = String(v).replace(/[^\d\.\-]/g, '');
   return s === '' ? NaN : Number(s);
 }
-
-// the chance the 400 curve gives a over b, the curve the game's rating solver fits
-const expected = (a, b) => 1 / (1 + 10 ** ((b - a) / 400));
-// where a new player's rating starts, and what the solver pulls it back toward
-const START = 1000;
 
 const combatVec = p => statLabels.map(k => p.flatData[`plrStats.${k}.Pct`]);
 // the biggest single gap between two stat profiles
@@ -136,54 +131,13 @@ function decodeBitSet(bufObj) {
 }
 console.assert(decodeBitSet({ base64: 'CQACIf9SrRQ=' }).join() === '9,12,18,20,23,27,31,39,42', 'bitset decode broke');
 
-// the save's rating field is the game's fight log (ReplicatedStorage/Modules/rating), little endian.
-// 6 bytes of header: u8 version, i16 elo carried over, u8 its weight, u16 lifetime results. then records oldest first, at most 64 and at most
-// 8 against any one opponent: f64 opponent id (0 anonymous), i16 their rating, u8 their fights,
-// u32 unix time, u8 result in bit 7 and weight below, i8 team handicap / 4, and from version 2 on
-// an i16 of their own rating going in. ratings are signed, they can go below 0
+// the save's rating field, the game's fight log, see parseLog. null when it is missing or broken
 function decodeLog(bufObj) {
-  let b;
-  try { b = bufBytes(bufObj); } catch { return null; }
-  if (b.length < 6) return null;
-  const dv = new DataView(b.buffer, b.byteOffset, b.byteLength);
-  const size = b[0] >= 2 ? 19 : 17;
-  const fights = [];
-  for (let o = 6; o + size <= b.length; o += size) {
-    fights.push({
-      opp: String(dv.getFloat64(o, true)),
-      oppRating: dv.getInt16(o + 8, true),
-      oppFights: b[o + 10],
-      time: dv.getUint32(o + 11, true),
-      win: !!(b[o + 15] & 128),
-      weight: b[o + 15] & 127,
-      handicap: dv.getInt8(o + 16) * 4,
-      before: size === 19 ? dv.getInt16(o + 17, true) : null
-    });
-  }
-  return { version: b[0], carried: dv.getInt16(1, true), carriedWeight: b[3], results: dv.getUint16(4, true), fights };
+  try { return parseLog(bufBytes(bufObj)); } catch { return null; }
 }
 console.assert(JSON.stringify(decodeLog({ base64: 'AgAAAAEAAADAovA810EUBAVWAAdrwAD0/w==' }).fights) ===
   '[{"opp":"1559478923","oppRating":1044,"oppFights":5,"time":1795620950,"win":true,"weight":64,"handicap":0,"before":-12}]', 'fight log decode broke');
 
-// how sure the game is of a rating, one standard error. the solver fits the 400 curve to the log, each
-// fight at its weight, the team handicap on their own side, and a fight against someone under 10 fights
-// in counting for that share of one. on top sits a pull worth 2 drawn fights toward START, or toward the
-// carried elo worth 2 + its weight, the extra fading out over the first 30 fights. none of that is
-// written down anywhere: replaying the logs' stored ratings pinned it, and it gives the handover's own
-// +-178 for a fresh 20-0. the error is 400 / ln 10 over the root of the information at the rating
-function ratingError(log, rating) {
-  if (!log?.fights.length) return null;
-  let info = 0;
-  for (const f of log.fights) {
-    const e = expected(rating + f.handicap, f.oppRating);
-    info += f.weight / 127 * Math.min(1, f.oppFights / 10) * e * (1 - e);
-  }
-  const toward = log.carriedWeight ? log.carried : START;
-  const pull = 2 + log.carriedWeight * Math.max(0, 1 - log.fights.length / 30);
-  const e = expected(rating, toward);
-  info += pull * e * (1 - e);
-  return Math.round(400 / Math.LN10 / Math.sqrt(info));
-}
 // a fresh 20-0 against 1000s settles where 20 wins balance the 2 draws, a 21 / 22 chance a fight
 console.assert(ratingError({ carried: 0, carriedWeight: 0, fights: Array(20).fill({ weight: 127, oppFights: 99, handicap: 0, oppRating: 1000 }) },
   1000 - 400 * Math.log10(1 / 21)) === 178, 'rating error broke');

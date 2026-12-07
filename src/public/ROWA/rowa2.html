@@ -68,22 +68,22 @@
      from 1000, where new players start, up for above it and down for below. the I is the give or
      take (ratingError). every position is a fraction of the scale from the bottom of the track,
      set per column: --b0 and --bh the bar's start and length, --lo and --hi the ends of the I.
-     the names hang down and left, the padding left and under is their room */
-  .lb {
-    --H: 300px; position: relative; display: flex; padding: 22px 0 100px 64px;
-  }
+     a face and name sit on the 1000 line on the side the bar isn't, from --la: under it for a bar
+     going up, the name hanging down and left, over it for one going down, the name rising right.
+     renderLeaderboard sizes --H so they fit. the padding is the room for the first and last name */
+  .lb { position: relative; display: flex; padding: 0 0 0 64px; }
+  .lb.tail-down { padding-right: 64px; }
   .lb-col {
     position: relative; flex: 1 1 0; min-width: 0; display: flex; flex-direction: column; align-items: center;
     padding: 0; border: 0; background: none; color: var(--text); font: inherit; cursor: pointer;
   }
-  /* the margin is the room for a value under a bar that hangs down */
-  .lb-track { position: relative; align-self: stretch; height: var(--H); margin-bottom: 20px; }
+  .lb-track { position: relative; align-self: stretch; height: var(--H); }
   /* the baseline at 1000. a piece per column, they join up into one line across */
   .lb-track::before {
     content: ''; position: absolute; left: 0; right: 0; bottom: calc(var(--ref) * 100%);
     border-top: 1px solid rgba(255, 255, 255, 0.16);
   }
-  .lb-ref { position: absolute; left: 0; top: calc(22px + (1 - var(--ref)) * var(--H)); transform: translateY(-50%); font-size: 11px; line-height: 1.2; }
+  .lb-ref { position: absolute; left: 0; top: calc((1 - var(--ref)) * var(--H)); transform: translateY(-50%); font-size: 11px; line-height: 1.2; }
   .lb-bar {
     position: absolute; left: 50%; translate: -50% 0; width: min(32px, 72%);
     bottom: calc(var(--b0) * 100%); height: calc(var(--bh) * 100%);
@@ -107,13 +107,19 @@
   /* past the far end of the I, above it or under it */
   .lb-val { position: absolute; left: 50%; translate: -50% 0; bottom: calc(var(--hi) * 100% + 5px); font-size: 12px; font-weight: 600; }
   .down .lb-val { bottom: auto; top: calc((1 - var(--lo)) * 100% + 5px); }
-  .lb-face { width: 30px; height: 30px; margin-top: 8px; border-radius: 50%; background: var(--panel); overflow: hidden; }
+  /* 8px off the line, or off the end of an I that crosses it, the 46px is that, the face and 8px more */
+  .lb-face {
+    position: absolute; left: 50%; translate: -50% 0; top: calc((1 - var(--la)) * 100% + 8px);
+    width: 30px; height: 30px; border-radius: 50%; background: var(--panel); overflow: hidden;
+  }
+  .down .lb-face { top: auto; bottom: calc(var(--la) * 100% + 8px); }
   .lb-face img { display: block; width: 100%; height: 100%; animation: fade-in 0.4s ease-out; }
   .lb-name {
-    position: absolute; top: calc(var(--H) + 66px); right: 50%; max-width: 120px;
+    position: absolute; top: calc((1 - var(--la)) * 100% + 46px); right: 50%; max-width: 120px;
     transform: rotate(-45deg); transform-origin: 100% 0;
     font-size: 12px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
   }
+  .down .lb-name { top: auto; right: auto; left: 50%; bottom: calc(var(--la) * 100% + 46px); transform-origin: 0 100%; }
   .lb-col:hover .lb-bar, .lb-col:focus-visible .lb-bar { filter: brightness(1.15); }
   .lb-col:hover .lb-name, .lb-col:focus-visible .lb-name { color: var(--text); }
   .lb-col:focus-visible { outline: none; }
@@ -467,7 +473,7 @@
       display: grid; grid-template-columns: 26px minmax(0, 104px) minmax(0, 1fr); grid-template-areas: "face name track";
       align-items: center; gap: 10px; padding: 4px 0; text-align: left;
     }
-    .lb-face { grid-area: face; width: 26px; height: 26px; margin: 0; }
+    .lb-face { grid-area: face; position: static; translate: none; width: 26px; height: 26px; }
     .lb-name { grid-area: name; position: static; max-width: none; transform: none; font-size: 13px; color: var(--text); }
     /* the right margin is the value's column, it lines up at the end of every row */
     .lb-track { grid-area: track; height: 14px; margin: 0 40px 0 0; }
@@ -550,7 +556,7 @@
       <div class="topbar">
         <div>
           <h2>Leaderboard</h2>
-          <div class="small">Click a player for their profile. Bars start at 1000, the I is the give or take.</div>
+          <div class="small">Click a player for their profile</div>
         </div>
       </div>
       <div id="lbWrap"><div class="small muted" style="padding: 10px;">Loading…</div></div>
@@ -841,18 +847,37 @@
   const lbRows = matchMedia('(max-width: 780px)');
   const lbTip = document.getElementById('lbTip');
   let lbW = 0;
+  // in px: the lowest I to the highest, the room a value takes past an I, and what a face and name
+  // take past the line, the 46px of .lb-name and a 120px name at 45 degrees
+  const LB_H = 300, LB_VAL = 20, LB_LABEL = 141;
 
   function renderLeaderboard() {
     lbW = lbWrap.clientWidth;
     const el = document.getElementById('lbChart');
     if (!el || !lbW) return;
-    const shown = players.slice(0, lbRows.matches ? players.length : Math.max(10, Math.floor((lbW - 64) / 34)));
-    // the scale runs from the lowest I to the highest, and always takes in the baseline
-    const min = Math.min(START, ...players.map(p => p.rating - (p.err || 0)));
-    const max = Math.max(START, ...players.map(p => p.rating + (p.err || 0)));
+    const fit = pad => players.slice(0, lbRows.matches ? players.length : Math.max(10, Math.floor((lbW - pad) / 34)));
+    let shown = fit(64);
+    // a name off the last column rises right, past the end, when that column goes down
+    const tailDown = !lbRows.matches && shown.at(-1).rating < START;
+    if (tailDown) shown = fit(128);
+    const lowI = p => p.rating - (p.err || 0), highI = p => p.rating + (p.err || 0);
+    const down = p => p.rating < START;
+    // where the face starts, the line, or past the end of an I that crosses it
+    const anchor = p => down(p) ? Math.max(START, highI(p)) : Math.min(START, lowI(p));
+    // the lowest I to the highest is LB_H tall, and always takes in the baseline
+    let min = Math.min(START, ...players.map(lowI));
+    let max = Math.max(START, ...players.map(highI));
+    let H = LB_H;
+    // columns stretch it to fit the values past the I's and the faces and names past the line
+    if (!lbRows.matches) {
+      const pt = (max - min) / LB_H;
+      min = Math.min(...shown.map(p => down(p) ? lowI(p) - LB_VAL * pt : anchor(p) - LB_LABEL * pt));
+      max = Math.max(...shown.map(p => down(p) ? anchor(p) + LB_LABEL * pt : highI(p) + LB_VAL * pt));
+      H = (max - min) / pt;
+    }
     const at = v => (v - min) / (max - min);
     const f = x => x.toFixed(4);
-    el.innerHTML = `<div class="lb" style="--ref:${f(at(START))}">
+    el.innerHTML = `<div class="lb${tailDown ? ' tail-down' : ''}" style="--ref:${f(at(START))};--H:${H.toFixed(1)}px">
         <span class="lb-ref muted">start<br>${START}</span>
         ${shown.map(p => {
           const err = p.err || 0, lo = p.rating - err, hi = p.rating + err;
@@ -862,8 +887,8 @@
           const da = err ? (Math.max(lo, barLo) - lo) / (2 * err) * 100 : 0;
           const db = err ? (Math.min(hi, barHi) - lo) / (2 * err) * 100 : 0;
           const ink = on => on ? 'var(--bg)' : 'var(--text)';
-          return `<button type="button" class="lb-col${p.rating < START ? ' down' : ''}" data-pid="${p.id}"
-            style="--b0:${f(at(barLo))};--bh:${f(at(barHi) - at(barLo))};--lo:${f(at(lo))};--hi:${f(at(hi))};--da:${da.toFixed(1)}%;--db:${db.toFixed(1)}%;--cb:${ink(lo >= barLo)};--ct:${ink(hi <= barHi)}${faceColors.has(p.id) ? `;--face:${faceColors.get(p.id)}` : ''}">
+          return `<button type="button" class="lb-col${down(p) ? ' down' : ''}" data-pid="${p.id}"
+            style="--b0:${f(at(barLo))};--bh:${f(at(barHi) - at(barLo))};--lo:${f(at(lo))};--hi:${f(at(hi))};--la:${f(at(anchor(p)))};--da:${da.toFixed(1)}%;--db:${db.toFixed(1)}%;--cb:${ink(lo >= barLo)};--ct:${ink(hi <= barHi)}${faceColors.has(p.id) ? `;--face:${faceColors.get(p.id)}` : ''}">
           <span class="lb-track"><span class="lb-bar"></span>${err ? '<span class="lb-err"><i></i></span>' : ''}<span class="lb-val">${p.rating}</span></span>
           <span class="lb-face"><img alt="" data-face="${p.id}" hidden></span>
           <span class="lb-name" data-uid="${p.id}">${playerLabel(p.id)}</span>
@@ -951,11 +976,14 @@
     lbTip.hidden = false;
     const box = lbTip.parentElement.getBoundingClientRect();
     const c = col.getBoundingClientRect();
-    // over the highest thing in the column, the value on a bar going up, the baseline end on one going down
-    const high = Math.min(...[...col.querySelectorAll('.lb-val, .lb-bar, .lb-err')].map(e => e.getBoundingClientRect().top));
+    // past the far end of the column, away from its face and name: over the value on a bar going up,
+    // under it on one going down
+    const marks = [...col.querySelectorAll('.lb-val, .lb-bar, .lb-err')].map(e => e.getBoundingClientRect());
     const x = c.left + c.width / 2 - box.left - lbTip.offsetWidth / 2;
     lbTip.style.left = Math.min(Math.max(x, 0), box.width - lbTip.offsetWidth) + 'px';
-    lbTip.style.top = high - box.top - lbTip.offsetHeight - 6 + 'px';
+    lbTip.style.top = (col.classList.contains('down')
+      ? Math.max(...marks.map(r => r.bottom)) - box.top + 6
+      : Math.min(...marks.map(r => r.top)) - box.top - lbTip.offsetHeight - 6) + 'px';
   }
   lbWrap.addEventListener('pointerover', (e) => {
     if (e.pointerType === 'touch') return;
@@ -1180,7 +1208,8 @@
     spreadW = el.clientWidth;
     const at = ratingSwarm(el);
     if (!at) return;
-    const asc = players.map(p => p.rating).reverse();
+    // the board goes by the bottom of each I, so the ratings themselves need sorting
+    const asc = players.map(p => p.rating).sort((a, b) => a - b);
     const q = f => asc[Math.floor(f * (asc.length - 1))];
     const med = Math.round(median(asc));
     el.insertAdjacentHTML('afterbegin', `<span class="sw-mark" style="left:${at(med)}px"><span>median ${med}</span></span>`);
@@ -1188,7 +1217,7 @@
     // players carried over from the old elo start at that instead, so 1000 is only the new ones
     document.getElementById('spreadFinding').innerHTML =
       `Half the ranked players sit between <b>${q(0.25)}</b> and <b>${q(0.75)}</b>. New players start at ${START}` +
-      (asc.length > 10 ? `, and it takes <b>${asc.at(-10)}</b> to make the top ten.` : '.');
+      (asc.length > 10 ? `, and the lowest rating in the top ten is <b>${Math.min(...players.slice(0, 10).map(p => p.rating))}</b>.` : '.');
   }
   // the swarm packs to its width, so a resize lays it out again. the width it last laid out
   // at is skipped, its own height change would otherwise loop back in here

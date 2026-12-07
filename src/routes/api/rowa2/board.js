@@ -1,4 +1,13 @@
+const fs = require('fs');
+const path = require('path');
+const zlib = require('zlib');
 const { rbxApiKey, BOARD, getPlrData } = require('../../rblxapp/rowautils.js');
+
+// the pages' own save code (public/ROWA/playstyle.js), so the board ranks on the error a profile shows and a
+// share card names the style a profile does. it's an es module and this is commonjs, a data: url imports it on
+// any node
+const shared = fs.promises.readFile(path.join(__dirname, '../../../public/ROWA/playstyle.js'), 'utf8')
+  .then(src => import('data:text/javascript;base64,' + Buffer.from(src).toString('base64')));
 
 // the ranked board and the save of each player on it, best first. players off the board are
 // never fetched. a row and its save both change when that player leaves a server, so a save is
@@ -23,7 +32,7 @@ async function listBoard() {
 }
 
 // the promise is the cache, so two people loading at once share one call. a failed one is dropped,
-// unless a newer one already took its place. a rank only needs this, not the saves
+// unless a newer one already took its place
 let list = null;
 function rows() {
   if (!list || Date.now() - list.at > BOARD_TTL) {
@@ -57,18 +66,33 @@ function save({ id, rating }) {
   return s.job;
 }
 
-// the rows with their saves joined on, once per list. a save that fails keeps its row, with no
-// stats, so nobody below it moves up a place
+// a save's fight log, null when it has none or it won't read
+function logOf({ parseLog }, value) {
+  const r = value?.rating;
+  if (!r) return null;
+  try {
+    return parseLog(r.zbase64 ? zlib.zstdDecompressSync(Buffer.from(r.zbase64, 'base64')) : Buffer.from(r.base64, 'base64'));
+  } catch { return null; }
+}
+
+// the rows with their saves joined on, once per list, best first. the game's board goes by the rating
+// alone, this goes by the rating less its error, the bottom of the I on /rowa2, so a rating the game is
+// still unsure of sits under a lower one it is surer of. a tie keeps the game's order. a save that fails
+// keeps its row, with no stats and so no error, on its rating alone until the next list
 let joined = null;
 function players() {
   const from = rows();
   if (joined?.from !== from) {
     joined = {
       from,
-      data: from.then(list => Promise.all(list.map(async row => ({
-        ...row,
-        value: await save(row).catch(err => { console.error('[rowa board]', err.message); return null; })
-      }))))
+      data: Promise.all([from, shared]).then(async ([list, code]) => {
+        const out = await Promise.all(list.map(async row => ({
+          ...row,
+          value: await save(row).catch(err => { console.error('[rowa board]', err.message); return null; })
+        })));
+        const sure = new Map(out.map(p => [p, p.rating - (code.ratingError(logOf(code, p.value), p.rating) || 0)]));
+        return out.sort((a, b) => sure.get(b) - sure.get(a));
+      })
     };
   }
   return joined.data;
@@ -84,13 +108,14 @@ module.exports = async (req, res) => {
 };
 
 // the board best first, each row { id, rating, value } with value its save or null. the share card works
-// out playstyles from it
+// out playstyles from it, with the same shared code
 module.exports.players = players;
+module.exports.shared = shared;
 
 // where one player sits, null when they are not on the board or it is down. the rig route only
-// builds avatars for players on it
+// builds avatars for players on it. the order needs everyone's save, cached as above
 module.exports.rankOf = async id => {
-  const list = await rows().catch(() => []);
+  const list = await players().catch(() => []);
   const i = list.findIndex(p => p.id === String(id));
   return i < 0 ? null : { rank: i + 1, rating: list[i].rating };
 };
