@@ -17,7 +17,6 @@ const firedbSecure = mainFirestore.collection('secure');
 // doc() only makes a reference, nothing is read until get()
 const addrRef = firedb.doc('adresses2');
 const airsiteRef = firedb.doc('airsite');
-const robloxRef = firedb.doc('rblx');
 // the my friends section on the home page, { groups, people } as site.js describes. kept here and not in the repo,
 // which is public. people2 since groups and more than one link (2026-11-13), the old people doc is one flat
 // { list: [{ name, url, why }] } that only a server from before reads
@@ -123,21 +122,6 @@ async function firedbPeopleSave({ groups, people }) {
   await _safeSet(peopleRef, { groups, people }, 'people');
 }
 
-//
-
-async function firedbRobloxGet() {
-  const snap = await robloxRef.get();
-  return snap.data();
-}
-
-async function firedbRobloxSave(rblxdata) {
-  try {
-    await robloxRef.set({rblxdata});
-  } catch(err) {
-    console.log("rblx commit ERR: ", err)
-  }
-}
-
 module.exports = {
   firedbAdressGet,
   firedbAdressesSave,
@@ -145,9 +129,6 @@ module.exports = {
   firedbAirsiteGet,
   firedbAirsiteSave,
   firedbAirsiteView,
-
-  firedbRobloxGet,
-  firedbRobloxSave,
 
   firedbPeopleGet,
   firedbPeopleSave,

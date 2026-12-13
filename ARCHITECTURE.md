@@ -181,7 +181,6 @@ flowchart LR
   FS --> A2["tokenUsage/airsite<br/>projects, views as +1s"]
   FS --> A3["tokenUsage/people2<br/>the friends list"]
   FS --> A4["tokenUsage/adresses2<br/>visitor registry, gzipped"]
-  FS --> A5["tokenUsage/rblx<br/>roblox blob, /api/gam3DB"]
 
   APP --> FS2[("firestore 2<br/>firebaseJsonKey2")]
   FS2 --> A6["def/anime chunks<br/>the anime graph's data and coords<br/>read once, kept brotlied"]
@@ -201,9 +200,6 @@ flowchart LR
 
   APP --> GIST{{"github gist"}}
   GIST --> D1["encrypted cluster peer urls<br/>changed without redeploying"]
-
-  APP --> GH{{"github repo"}}
-  GH --> D2["Air-zy/robloxStudio<br/>/gam3push commits files with repoPat"]
 
   APP --> HF{{"hugging face space"}}
   HF --> D3["/api/imggen"]
@@ -248,8 +244,6 @@ flowchart TD
   subgraph TOKEN["bearer token, machine to machine, each its own env var"]
     T1["POST /webhook, /webhook2<br/>whookPass"]
     T2["POST /nfetch<br/>airClusterAcolyteToken, header decrypted with publicClusterKey first"]
-    T3["POST /gam3push<br/>airWebToken2"]
-    T5["POST /api/gam3DB<br/>airWebToken"]
     T6["GET /api/cluster-units<br/>airWebToken"]
   end
 

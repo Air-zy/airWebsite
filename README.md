@@ -28,7 +28,7 @@ Most env values are encrypted with `airKey`, not plaintext. See `.env.example` f
 | `airKey` | master key the other values are encrypted with, everything else depends on it |
 | `sessionSecret` | signs session cookies. required, server wont boot without it |
 | `googleClientId`, `googleClientSecret` | optional. continue with google, see Auth below |
-| `airWebToken` | the cluster peer list and roblox data posts (`/api/cluster-units`, `/api/gam3DB`) |
+| `airWebToken` | the cluster peer list (`/api/cluster-units`) |
 | `UTIL_DB` | encrypted neon postgres url, for the guestbook |
 
 `sessionSecret` is fatal on purpose. A signing key falling back to a default means forgeable cookies, so it crashes at boot instead.

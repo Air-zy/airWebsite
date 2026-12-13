@@ -301,10 +301,14 @@ body:not([data-mode=edit]):has(#reviewBtn[aria-pressed=true]) #review { display:
 #io input, #io textarea { width: 100%; padding: 6px 8px; border: 1px solid var(--line); border-radius: 3px; background: var(--panel); font: 12px ui-monospace, monospace; }
 #io textarea { height: 7em; resize: vertical; }
 #io .bad { border-color: var(--bad); }
-#load { justify-self: end; padding: 6px 14px; border: 0; border-radius: 3px; background: var(--blue); color: var(--hi); cursor: pointer; }
+#io .btns { display: flex; justify-content: end; gap: 6px; }
+#io .btns button { padding: 6px 14px; border: 0; border-radius: 3px; cursor: pointer; transition: background-color .12s; }
+#load { background: var(--blue); color: var(--hi); }
+#clear { background: var(--raise); }
+#clear:hover { background: var(--hover); }
 [data-mode=edit] #io .pgn { display: none; }
 /* nothing loaded or played yet: one box takes a FEN or a PGN, it splits in two once there's a game (analysis.js goto) */
-#io.empty .fen, #io.empty .pgn > span, #io.empty #load { display: none; }
+#io.empty .fen, #io.empty .pgn > span, #io.empty .btns { display: none; }
 #io.empty .pgn { grid-template-columns: 1fr; }
 #io.empty textarea { height: auto; resize: none; overflow: hidden; white-space: nowrap; }
 [data-mode=edit] #io .fen { display: grid; }
@@ -440,7 +444,7 @@ body:not([data-mode=edit]):has(#reviewBtn[aria-pressed=true]) #review { display:
   <section id="io">
     <label class="fen">FEN <input id="fen" spellcheck="false"></label>
     <label class="pgn"><span>PGN</span> <textarea id="pgn" rows="1" spellcheck="false" placeholder="paste a FEN or PGN"></textarea></label>
-    <button id="load" class="pgn">import PGN</button>
+    <div class="pgn btns"><button id="clear" title="back to the starting position">clear</button><button id="load">import PGN</button></div>
   </section>
 </main>
 </body>

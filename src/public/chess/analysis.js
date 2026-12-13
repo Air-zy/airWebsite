@@ -1547,6 +1547,8 @@ function load(text) {
   } catch { el.pgn.classList.add('bad'); }
 }
 el.load.onclick = () => load(el.pgn.value);
+// drops the game, back to the starting position and the one empty box
+el.clear.onclick = () => { newRoot(START); goto(root); };
 // as the one box it loads what's pasted straight away, what's typed on enter (shift+enter for a new line). it lets go
 // of the focus, so once it splits the PGN shows written out and the arrow keys step through it, and a bad one shows red
 const single = () => el.io.classList.contains('empty');
