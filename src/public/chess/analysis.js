@@ -17,8 +17,8 @@ const BEST = /^bestmove (\S+)/;
 // the king and rook squares each castling flag needs
 const CASTLE = { K: ['e1', 'h1'], Q: ['e1', 'a1'], k: ['e8', 'h8'], q: ['e8', 'a8'] };
 // review: how deep each position is searched. 12, but cynical's human net makes every node several times slower: a 26
-// move game took 29s at its 7 (59s at 8) where gojo's 12 took 3s
-const DEPTH = { cynical: 7 };
+// move game took 29s at its 7 (59s at 8) where gojo's 12 took 3s. cynical extreme is the same engine with another speed net
+const DEPTH = { cynical: 7, 'cynical-extreme': 7 };
 // the grades, in the stats' order: their sign and name
 const GRADES = { brilliant: ['!!', 'brilliant'], great: ['!', 'great move'], inaccuracy: ['?!', 'inaccuracy'], mistake: ['?', 'mistake'],
   blunder: ['??', 'blunder'], miss: ['X', 'missed win'] };
@@ -385,7 +385,8 @@ async function download(dir) {
   return res;
 }
 // what the panel says while an engine too big to come in at once downloads: cynical's wasm carries its two human nets
-const BIG = { cynical: 'loading its human nets, ~75 MB the first time' };
+const NETS = 'loading its human nets, ~75 MB the first time';
+const BIG = { cynical: NETS, 'cynical-extreme': NETS };
 
 // the options a visitor changed on an engine, name -> value. the rest stay at the engine's own defaults
 const tuned = e => { try { return JSON.parse(localStorage['chess.opts.' + e] || '{}') || {}; } catch { return {}; } };
@@ -514,7 +515,8 @@ const parse = (line, n) => {
 // model reads them). a line per position: "<uci moves from the start>", then a tab and "<depth> <cp|mate> <score> <pv>"
 // for each of its lines, best first, scores for the side to move. on a game from the start, a fight plays line 1's move
 // at once instead of a search, at any strength, and analysis shows the lines instead of searching (up to 3 lines picked).
-// fetched the first time it's needed, empty if that fails. engine -> a Map of moves -> lines once in, a promise till then
+// fetched the first time it's needed, empty if that fails. engine -> a Map of moves -> lines once in, a promise till then.
+// cynical extreme has none: the book is plain cynical's moves, so it would play those instead of its own for 8 plies
 const BOOKS = ['cynical'], shelf = {};
 const opening = e => shelf[e] ??= fetch(`/chess/engines/${e}/book.tsv` + V).then(r => r.ok ? r.text() : '').catch(() => '')
   .then(t => shelf[e] = new Map(t.split(/\r?\n/).filter(Boolean).map(l => { const [k, ...ls] = l.split('\t'); return [k, ls]; })));
