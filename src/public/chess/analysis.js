@@ -17,8 +17,9 @@ const BEST = /^bestmove (\S+)/;
 // the king and rook squares each castling flag needs
 const CASTLE = { K: ['e1', 'h1'], Q: ['e1', 'a1'], k: ['e8', 'h8'], q: ['e8', 'a8'] };
 // review: how deep each position is searched. 12, but cynical's human net makes every node several times slower: a 26
-// move game took 29s at its 7 (59s at 8) where gojo's 12 took 3s. cynical extreme is the same engine with another speed net
-const DEPTH = { cynical: 7, 'cynical-extreme': 7 };
+// move game took 29s at its 7 (59s at 8) where gojo's 12 took 3s. cynical extreme is the same engine with another speed net,
+// alien the same with a net of Witty_Alien's openings on top
+const DEPTH = { cynical: 7, 'cynical-extreme': 7, alien: 7 };
 // the grades, in the stats' order: their sign and name
 const GRADES = { brilliant: ['!!', 'brilliant'], great: ['!', 'great move'], inaccuracy: ['?!', 'inaccuracy'], mistake: ['?', 'mistake'],
   blunder: ['??', 'blunder'], miss: ['X', 'missed win'] };
@@ -146,9 +147,10 @@ function drawShapes() {
   const list = [...cur.shapes];
   if (draw) list.push(draw);
   // lichess's engine arrows: the best line's, under it the other lines' that give away less than a fifth of the win
-  // chance, thinner the more they give away. drawn worst first so the best ends on top
+  // chance, thinner the more they give away (a RANKED engine's can score above its best, that gives away nothing).
+  // drawn worst first so the best ends on top
   if (!blind()) for (const [i, l] of [...pvs.entries()].reverse()) {
-    const shift = (game.turn() === 'w' ? 1 : -1) * (chance(pvs[0]) - chance(l)) / 2;
+    const shift = Math.max(0, (game.turn() === 'w' ? 1 : -1) * (chance(pvs[0]) - chance(l)) / 2);
     if (i && shift >= .2) continue;
     list.push({ from: l.pv[0].slice(0, 2), to: l.pv[0].slice(2, 4), ...i ? { color: 'k', w: (12 - shift * 50) / 64, o: .35 } : { color: 'b', w: .23, o: .45 } });
   }
@@ -385,8 +387,8 @@ async function download(dir) {
   return res;
 }
 // what the panel says while an engine too big to come in at once downloads: cynical's wasm carries its two human nets
-const NETS = 'loading its human nets, ~75 MB the first time';
-const BIG = { cynical: NETS, 'cynical-extreme': NETS };
+const nets = mb => `loading its human nets, ~${mb} MB the first time`;
+const BIG = { cynical: nets(75), 'cynical-extreme': nets(75), alien: nets(85) };
 
 // the options a visitor changed on an engine, name -> value. the rest stay at the engine's own defaults
 const tuned = e => { try { return JSON.parse(localStorage['chess.opts.' + e] || '{}') || {}; } catch { return {}; } };
@@ -394,6 +396,13 @@ const retune = (e, t) => { try { localStorage['chess.opts.' + e] = JSON.stringif
 
 // the engines whose wasm needs its own glue (built with other imports), it sits next to their chess.wasm
 const GLUE = ['suimate'];
+
+// the engines whose lines stay in the order they give them. alien likes a move more the likelier Witty_Alien is to play
+// it (until about move 16) but leaves that out of the score it prints, so sorted by score its own move could come last
+const RANKED = ['alien'];
+// what a review sets on an engine over its changed options. the grades compare scores, so there alien looks for the move
+// that scores best (0 turns its bonus off), or a worse move it likes could get graded great
+const FAIR = { alien: { AlienW: 0 } };
 
 // a worker running an engine, a folder under engines/ holding its chess.wasm (the worker and its glue are shared).
 // the wasm is compiled once and handed over, a failed compile is dropped so the next worker tries again. every worker
@@ -516,7 +525,8 @@ const parse = (line, n) => {
 // for each of its lines, best first, scores for the side to move. on a game from the start, a fight plays line 1's move
 // at once instead of a search, at any strength, and analysis shows the lines instead of searching (up to 3 lines picked).
 // fetched the first time it's needed, empty if that fails. engine -> a Map of moves -> lines once in, a promise till then.
-// cynical extreme has none: the book is plain cynical's moves, so it would play those instead of its own for 8 plies
+// cynical extreme and alien have none: the book is plain cynical's moves, so they'd play those instead of their own for
+// 8 plies, and the opening is all alien changes
 const BOOKS = ['cynical'], shelf = {};
 const opening = e => shelf[e] ??= fetch(`/chess/engines/${e}/book.tsv` + V).then(r => r.ok ? r.text() : '').catch(() => '')
   .then(t => shelf[e] = new Map(t.split(/\r?\n/).filter(Boolean).map(l => { const [k, ...ls] = l.split('\t'); return [k, ls]; })));
@@ -576,11 +586,11 @@ function analyse() {
       if (best) { w.busy = null; return plays ? goto(child(n, best[1]), true) : (el.deeper.hidden = false); }
       if (!info || !el.on.checked) return;
       // the lines of a depth come one by one from line 1 and show once they're all in, so depths don't mix. they're in
-      // search order, a later one can score a little higher, so they get sorted
+      // search order, a later one can score a little higher, so they get sorted (RANKED aside)
       if (info.k === 1) got = [];
       got[info.k - 1] = info;
       if (info.k < lines) return;
-      pvs = got.sort((a, b) => side * (worth(b) - worth(a)));
+      pvs = RANKED.includes(engine) ? got : got.sort((a, b) => side * (worth(b) - worth(a)));
       drawEval();
       drawShapes();
     };
@@ -624,7 +634,7 @@ const accuracy = loss => Math.min(100, Math.max(0, 103.1668 * Math.exp(-0.04354 
 function review() {
   if (reviewer) return;
   if (!book) return void loadBook().then(() => reviewing() && review());
-  const w = reviewer = spawn(), d = depth();
+  const e = el.engine.value, w = reviewer = spawn(e, { ...tuned(e), ...FAIR[e] }), d = depth();
   let n, lines, kind, multi = 1;
   const next = () => {
     const line = walk(root);
