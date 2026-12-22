@@ -1,8 +1,14 @@
 const envDecrypt = require('../../../FallbackEncryption/envDecrypt.js');
 
-// talent card names, pulled from the game's registry so a new card shows up here as soon as
-// it is pushed. the repo is private, so it takes a token. github gets asked at most once an hour
-const REGISTRY = 'https://api.github.com/repos/ROWA-dev/Changelog/contents/Cards/registry.luau?ref=main';
+// what talent cards and abilities are called, do and their tier, pulled from the game's registries so a new
+// one shows up here as soon as it is pushed. the repo is private, so it takes a token. github gets asked
+// for each at most once an hour
+const REPO = 'https://api.github.com/repos/ROWA-dev/Changelog/contents/';
+// head opens an entry and holds its key, a card's id or an ability's module name. nothing past end is an entry
+const LISTS = {
+  cards: { file: 'Cards/registry.luau', head: /\[(\d+)\]\s*=\s*\{/g, end: 'table.freeze(cardList)' },
+  abilities: { file: 'Abilities/registry.luau', head: /\[manifold\.(\w+)\]\s*=\s*\{/g, end: 'table.freeze(abilityMeta)' },
+};
 
 // a quoted luau string field inside one entry, "..." or '...'. the page drops these into html,
 // so angle brackets never make it out
@@ -11,47 +17,51 @@ const field = (src, key) => {
   return m ? m[2].replace(/\\(.)/g, '$1').replace(/[<>]/g, '') : undefined;
 };
 
-// each `[id] = {` header owns the text up to the next one, so nested req tables need no brace counting
-function parse(text) {
-  const body = text.split('table.freeze(cardList)')[0];
-  const heads = [...body.matchAll(/\[(\d+)\]\s*=\s*\{/g)];
-  const cards = {};
+// each header owns the text up to the next one, so nested req tables need no brace counting
+function parse(text, { head, end }) {
+  const body = text.split(end)[0];
+  const heads = [...body.matchAll(head)];
+  const out = {};
   heads.forEach((h, i) => {
     const src = body.slice(h.index + h[0].length, heads[i + 1]?.index);
-    const name = field(src, 'name');
+    // an ability has no name field, its module's name is the one saves hold
+    const name = field(src, 'name') || (/\D/.test(h[1]) && h[1]);
     if (!name) return;
-    cards[h[1]] = {
+    out[h[1]] = {
       name,
       desc: field(src, 'desc') || '',
       tier: (src.match(/\btier\s*=\s*DraftTiers\.(\w+)/)?.[1] || 'common').toLowerCase(),
     };
   });
-  return cards;
+  return out;
 }
 
-async function load() {
-  // decrypted here and not at boot, so a missing token only costs the card names
+async function load(list) {
+  // decrypted here and not at boot, so a missing token only costs the names and tiers
   const token = envDecrypt(process.env.airKey, process.env.rowaRepoPat);
-  const res = await fetch(REGISTRY, {
+  const res = await fetch(`${REPO}${list.file}?ref=main`, {
     headers: { Authorization: `Bearer ${token}`, Accept: 'application/vnd.github.raw+json', 'User-Agent': 'airzy.ca' },
     signal: AbortSignal.timeout(8000),
   });
   if (!res.ok) throw new Error(`github ${res.status}`);
-  return parse(await res.text());
+  return parse(await res.text(), list);
 }
 
 // the promise is the cache, and the last good copy covers a github hiccup
-let cache = null, good = null;
-module.exports = async (req, res) => {
-  if (!cache || Date.now() - cache.at > 3600e3) cache = { at: Date.now(), data: load() };
-  try {
-    res.json(good = await cache.data);
-  } catch (err) {
-    cache = null;
-    console.warn('[rowa cards]', err.message);
-    good ? res.json(good) : res.status(502).send('card registry unavailable');
-  }
+const serve = kind => {
+  let cache = null, good = null;
+  return async (req, res) => {
+    if (!cache || Date.now() - cache.at > 3600e3) cache = { at: Date.now(), data: load(LISTS[kind]) };
+    try {
+      res.json(good = await cache.data);
+    } catch (err) {
+      cache = null;
+      console.warn(`[rowa ${kind}]`, err.message);
+      good ? res.json(good) : res.status(502).send(`${kind} registry unavailable`);
+    }
+  };
 };
+module.exports = { cards: serve('cards'), abilities: serve('abilities') };
 
 // node src/routes/api/rowa2/cards.js
 if (require.main === module) {
@@ -69,9 +79,21 @@ if (require.main === module) {
     }
     table.freeze(cardList)
     local x = { [99] = { name = "not a card" } }
-  `);
+  `, LISTS.cards);
   a.deepStrictEqual(Object.keys(cards), ['1', '10', '18']);
   a.deepStrictEqual(cards[10], { name: 'Haki', desc: '+10% weapon "damage"b', tier: 'rare' });
   a.strictEqual(cards[18].tier, 'common');
+  const abilities = parse(`
+    [7] = manifold.Fulminate,
+    local abilityMeta: {[ModuleScript]: meta} = {
+      [manifold.StrongLeft] = { desc = "hook", req = { strength = 1 } },
+      [manifold.flameDash] = { desc = "dash", req = { Or = { {med = 2}, {lht = 2} } }, tier = DraftTiers.EPIC },
+    }
+    table.freeze(abilityMeta)
+  `, LISTS.abilities);
+  a.deepStrictEqual(abilities, {
+    StrongLeft: { name: 'StrongLeft', desc: 'hook', tier: 'common' },
+    flameDash: { name: 'flameDash', desc: 'dash', tier: 'epic' },
+  });
   console.log('cards ok');
 }

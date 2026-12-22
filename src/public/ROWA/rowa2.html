@@ -697,7 +697,7 @@
     tok, sum, mean, median, expected, START, daysAgo, headToHead,
     statLabels, combatVec, maxDelta, DEF_LABELS, ATK_LABELS, STAT_COLORS, SPLIT_KEY, fillCombatBar,
     pm, quarter, ordinal, isUnknownSeg, CROWN, words, cap,
-    TIERS, tierColor, cardsReady, LOADOUTS, loadoutShares, styles, styleOf, styleAvg, STYLE_TOP, STYLE_STATS
+    TIERS, tierColor, infoReady, LOADOUTS, loadoutShares, styles, styleOf, styleAvg, STYLE_TOP, STYLE_STATS
   } from '/ROWA/profile.js?v=<!--#vRowa-->';
 
   const lbWrap = document.getElementById('lbWrap');
@@ -1113,7 +1113,7 @@
       renderWhoPlays();
       renderSpread();
       renderStyles();
-      renderMeta();
+      infoReady.then(() => renderMeta());
       vsPair = players.slice(0, 2);
       renderVersus();
       renderNetwork();
@@ -1386,7 +1386,7 @@
     const btn = e.target.closest('[data-kind]');
     if (!btn || btn.getAttribute('aria-pressed') === 'true') return;
     document.querySelectorAll('#metaKind [data-kind]').forEach(b => b.setAttribute('aria-pressed', b === btn));
-    await cardsReady;
+    await infoReady;
     renderMeta(btn.dataset.kind);
   });
 
@@ -1407,10 +1407,9 @@
     document.getElementById('metaTable').innerHTML = tableView([L.one, L.noun, 'players', 'games', 'win rate'],
       all.map(a => [a.name + tierText(a), a.slots, a.users.size, a.games.toLocaleString(), a.games ? wr(a).toFixed(1) + '%' : '']));
 
-    // talents split by draft tier, one colour each. abilities have no tier, so one series
-    const groups = kind === 'talents'
-      ? [...new Set([...TIERS, ...shown.map(a => a.tier)])].map(t => ({ label: cap(t), color: tierColor(t), items: shown.filter(a => a.tier === t) })).filter(g => g.items.length)
-      : [{ label: cap(L.many), color: tok('--series-1'), items: shown }];
+    // split by draft tier, one colour each
+    const groups = [...new Set([...TIERS, ...shown.map(a => a.tier)])]
+      .map(t => ({ label: cap(t), color: tierColor(t), items: shown.filter(a => a.tier === t) })).filter(g => g.items.length);
     const datasets = groups.map(g => ({
       label: g.label, items: g.items, data: g.items.map(a => ({ x: a.slots, y: wr(a), a })),
       backgroundColor: g.color, pointBorderWidth: 2, pointHoverRadius: 8

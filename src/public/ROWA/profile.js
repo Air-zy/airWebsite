@@ -872,21 +872,23 @@ function renderStyleLine(p) {
 const TIERS = ['common', 'rare', 'epic', 'ultimate'];
 const tierColor = t => tok(`--tier-${t}`) || tok('--context');
 
-// card names come off the game's registry on github, through the server's cache
-let cardInfo = {};
-const cardsReady = fetch('/api/rowa/cards').then(r => r.ok ? r.json() : {}).catch(() => ({})).then(c => { cardInfo = c; });
+// card names, and what cards and abilities do and their tier, come off the game's registries on github, through the server's cache
+const info = { cards: {}, abilities: {} };
+const infoReady = Promise.all(Object.keys(info).map(k =>
+  fetch('/api/rowa/' + k).then(r => r.ok ? r.json() : {}).catch(() => ({})).then(d => { info[k] = d; })));
 
 // fav is [power on their share, floor under everyone else's] for favorites, see there
 const LOADOUTS = {
   abilities: {
     one: 'ability', many: 'abilities', noun: 'hotbars', axis: 'Hotbars carrying it', fav: [0.25, 0.3],
     // id 3 is an ability, the other hotbar keys hold the weapon
-    items: slot => (slot?.hotbar?.s || []).filter(([, h]) => h?.id === 3 && h.name).map(([, h]) => ({ name: words(h.name) }))
+    items: slot => (slot?.hotbar?.s || []).filter(([, h]) => h?.id === 3 && h.name)
+      .map(([, h]) => ({ name: words(h.name), tier: info.abilities[h.name]?.tier || 'common', desc: info.abilities[h.name]?.desc }))
   },
   talents: {
     one: 'talent', many: 'talents', noun: 'characters', axis: 'Characters holding it', fav: [1, 0.5],
     // an id the registry no longer has still counts, named the way the game names it
-    items: slot => decodeBitSet(slot?.cards).map(id => ({ name: cardInfo[id]?.name || `unknown #${id}`, tier: cardInfo[id]?.tier || 'common', desc: cardInfo[id]?.desc }))
+    items: slot => decodeBitSet(slot?.cards).map(id => ({ name: info.cards[id]?.name || `unknown #${id}`, tier: info.cards[id]?.tier || 'common', desc: info.cards[id]?.desc }))
   }
 };
 
@@ -937,18 +939,18 @@ function favorites(p, kind, n = 4) {
 }
 
 async function renderFavorites(p) {
-  await cardsReady;
+  await infoReady;
   if (current !== p) return;
   const pct = v => Math.round(v * 100) + '%';
   // just the names, the why behind each is on hover. rare and up keep their chart colour
-  const tag = a => {
+  const tag = (a, one) => {
     const tier = a.tier && a.tier !== 'common';
-    const why = [tier && `${cap(a.tier)} talent`, a.desc, `${pct(a.share)} of their builds, ${pct(a.others)} for everyone else`];
+    const why = [tier && `${cap(a.tier)} ${one}`, a.desc, `${pct(a.share)} of their builds, ${pct(a.others)} for everyone else`];
     return `<span class="fav"${tier ? ` style="border-color:${tierColor(a.tier)}"` : ''} title="${why.filter(Boolean).join('\n')}">${a.name}</span>`;
   };
   const row = (kind, title) => {
     const f = favorites(p, kind);
-    return f.length ? `<div class="fav-row"><span class="cbar-title">${title}</span><div>${f.map(tag).join('')}</div></div>` : '';
+    return f.length ? `<div class="fav-row"><span class="cbar-title">${title}</span><div>${f.map(a => tag(a, LOADOUTS[kind].one)).join('')}</div></div>` : '';
   };
   const rows = row('talents', 'Talents') + row('abilities', 'Abilities');
   const el = $('pfFavorites');
@@ -1062,5 +1064,5 @@ export {
   statLabels, combatVec, maxDelta, DEF_LABELS, ATK_LABELS, STAT_COLORS, SPLIT_KEY, fillCombatBar,
   pm, quarter, ordinal, isUnknownSeg, CROWN, words, cap,
   // what people run and how they fight
-  TIERS, tierColor, cardsReady, LOADOUTS, loadoutShares, styles, styleOf, styleAvg, STYLE_TOP, STYLE_STATS
+  TIERS, tierColor, infoReady, LOADOUTS, loadoutShares, styles, styleOf, styleAvg, STYLE_TOP, STYLE_STATS
 };

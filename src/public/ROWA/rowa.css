@@ -13,7 +13,7 @@
   --silver: #cfd3da;
   --bronze: #c98a5a;
   --display: 'Archivo Black', Impact, 'Arial Black', sans-serif;
-  /* chart marks. the series pair and the talent tiers each passed the colourblind and contrast
+  /* chart marks. the series pair and the draft tiers each passed the colourblind and contrast
      checks together on --bg, every pair, so they hold up even in a scatter. context is the
      de-emphasis grey behind a highlighted mark. text never wears these */
   --series-1: #b8862e;
