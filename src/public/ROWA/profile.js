@@ -872,12 +872,15 @@ function renderStyleLine(p) {
 const TIERS = ['common', 'rare', 'epic', 'ultimate'];
 const tierColor = t => tok(`--tier-${t}`) || tok('--context');
 
-// card names, and what cards and abilities do and their tier, come off the game's registries on github, through the server's cache
-const info = { cards: {}, abilities: {} };
+// card and weapon names, and what cards and abilities do and their tier, come off the game's registries on github, through the server's cache
+const info = { cards: {}, abilities: {}, weapons: {} };
 const infoReady = Promise.all(Object.keys(info).map(k =>
   fetch('/api/rowa/' + k).then(r => r.ok ? r.json() : {}).catch(() => ({})).then(d => { info[k] = d; })));
 
-// fav is [power on their share, floor under everyone else's] for favorites, see there
+// the module names words() can't tidy up on its own
+const WEAPON_LABELS = { StarkAxe2: 'Stark Axe', bostaff: 'Bo Staff' };
+
+// fav is [power on their share, floor under everyone else's] for favorites, see there. weapons have their own, favoriteWeapon
 const LOADOUTS = {
   abilities: {
     one: 'ability', many: 'abilities', noun: 'hotbars', axis: 'Hotbars carrying it', fav: [0.25, 0.3],
@@ -889,6 +892,12 @@ const LOADOUTS = {
     one: 'talent', many: 'talents', noun: 'characters', axis: 'Characters holding it', fav: [1, 0.5],
     // an id the registry no longer has still counts, named the way the game names it
     items: slot => decodeBitSet(slot?.cards).map(id => ({ name: info.cards[id]?.name || `unknown #${id}`, tier: info.cards[id]?.tier || 'common', desc: info.cards[id]?.desc }))
+  },
+  weapons: {
+    one: 'weapon', many: 'weapons', noun: 'characters', axis: 'Characters wielding it',
+    // id 2 is a weapon and wl marks a wielded one, the rest are only carried. two of the same count once
+    items: slot => [...new Set([...(slot?.hotbar?.s || []), ...(slot?.inventory?.s || [])].filter(([, h]) => h?.id === 2 && h.wl).map(([, h]) => h.wId))]
+      .map(id => { const n = info.weapons[id]?.name; return { name: n ? WEAPON_LABELS[n] || words(n) : `unknown #${id}`, tier: 'common' }; })
   }
 };
 
@@ -938,6 +947,22 @@ function favorites(p, kind, n = 4) {
     .slice(0, n);
 }
 
+// the weapon they've had the most fights with. a character wields one, so there are no staples to hold it
+// against like favorites does. a save only marks what is wielded now, so every fight a character ever had
+// counts for that weapon, and the few wielding several split theirs between them
+function favoriteWeapon(p) {
+  const fights = new Map();
+  let total = 0;
+  for (const s of Array.isArray(p.decodedSlots) ? p.decodedSlots : []) {
+    const games = (s.wins || 0) + (s.loss || 0), wielded = LOADOUTS.weapons.items(s);
+    if (!games || !wielded.length) continue;
+    total += games;
+    for (const { name } of wielded) fights.set(name, (fights.get(name) || 0) + games / wielded.length);
+  }
+  const [name, n] = [...fights].sort((a, b) => b[1] - a[1])[0] || [];
+  return name && { name, share: n / total };
+}
+
 async function renderFavorites(p) {
   await infoReady;
   if (current !== p) return;
@@ -952,7 +977,9 @@ async function renderFavorites(p) {
     const f = favorites(p, kind);
     return f.length ? `<div class="fav-row"><span class="cbar-title">${title}</span><div>${f.map(a => tag(a, LOADOUTS[kind].one)).join('')}</div></div>` : '';
   };
-  const rows = row('talents', 'Talents') + row('abilities', 'Abilities');
+  const wep = favoriteWeapon(p);
+  const rows = (wep ? `<div class="fav-row"><span class="cbar-title">Weapon</span><div><span class="fav" title="${pct(wep.share)} of their fights">${wep.name}</span></div></div>` : '') +
+    row('talents', 'Talents') + row('abilities', 'Abilities');
   const el = $('pfFavorites');
   el.hidden = !rows;
   el.innerHTML = rows && `<h3>Favorites</h3>${rows}`;

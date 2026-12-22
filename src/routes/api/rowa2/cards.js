@@ -1,13 +1,15 @@
 const envDecrypt = require('../../../FallbackEncryption/envDecrypt.js');
 
-// what talent cards and abilities are called, do and their tier, pulled from the game's registries so a new
-// one shows up here as soon as it is pushed. the repo is private, so it takes a token. github gets asked
-// for each at most once an hour
+// what talent cards, abilities and weapons are called, and what the first two do and their tier, pulled from
+// the game's registries so a new one shows up here as soon as it is pushed. the repo is private, so it takes a
+// token. github gets asked for each at most once an hour
 const REPO = 'https://api.github.com/repos/ROWA-dev/Changelog/contents/';
-// head opens an entry and holds its key, a card's id or an ability's module name. nothing past end is an entry
+// head opens an entry and holds its key, a card's or weapon's id or an ability's module name, and a weapon's
+// module name after it. nothing past end is an entry
 const LISTS = {
   cards: { file: 'Cards/registry.luau', head: /\[(\d+)\]\s*=\s*\{/g, end: 'table.freeze(cardList)' },
   abilities: { file: 'Abilities/registry.luau', head: /\[manifold\.(\w+)\]\s*=\s*\{/g, end: 'table.freeze(abilityMeta)' },
+  weapons: { file: 'Weps/registry.luau', head: /\[(\d+)\]\s*=\s*manifold\.(?:\w+\.)*(\w+)/g, end: 'table.freeze(wepList)' },
 };
 
 // a quoted luau string field inside one entry, "..." or '...'. the page drops these into html,
@@ -24,8 +26,8 @@ function parse(text, { head, end }) {
   const out = {};
   heads.forEach((h, i) => {
     const src = body.slice(h.index + h[0].length, heads[i + 1]?.index);
-    // an ability has no name field, its module's name is the one saves hold
-    const name = field(src, 'name') || (/\D/.test(h[1]) && h[1]);
+    // an ability has no name field, its module's name is the one saves hold. a weapon is only its module
+    const name = field(src, 'name') || h[2] || (/\D/.test(h[1]) && h[1]);
     if (!name) return;
     out[h[1]] = {
       name,
@@ -61,7 +63,7 @@ const serve = kind => {
     }
   };
 };
-module.exports = { cards: serve('cards'), abilities: serve('abilities') };
+module.exports = { cards: serve('cards'), abilities: serve('abilities'), weapons: serve('weapons') };
 
 // node src/routes/api/rowa2/cards.js
 if (require.main === module) {
@@ -95,5 +97,13 @@ if (require.main === module) {
     StrongLeft: { name: 'StrongLeft', desc: 'hook', tier: 'common' },
     flameDash: { name: 'flameDash', desc: 'dash', tier: 'epic' },
   });
+  const weapons = parse(`
+    [2] = manifold.Medium.Swords.Katana,
+    [17] = manifold.Heavy.GreatAxe.StarkAxe2
+    }
+    table.freeze(wepList)
+    DEFAULT = 1, [3] = manifold.Nope
+  `, LISTS.weapons);
+  a.deepStrictEqual(Object.entries(weapons).map(([id, w]) => [id, w.name]), [['2', 'Katana'], ['17', 'StarkAxe2']]);
   console.log('cards ok');
 }

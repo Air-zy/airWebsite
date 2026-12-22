@@ -626,6 +626,7 @@
       <div class="seg" id="metaKind" role="group" aria-label="Show">
         <button type="button" data-kind="abilities" aria-pressed="true">Abilities</button>
         <button type="button" data-kind="talents" aria-pressed="false">Talents</button>
+        <button type="button" data-kind="weapons" aria-pressed="false">Weapons</button>
       </div>
       <div class="chapter-body">
         <div>
@@ -1357,7 +1358,7 @@
     vsInputs[1].focus({ preventScroll: true });
   });
 
-  // ---- what people run, off every character's save: hotbar abilities and talent cards ----
+  // ---- what people run, off every character's save: hotbar abilities, talent cards and wielded weapons ----
   // a win rate needs enough games, and enough different people, before it means anything
   const MIN_GAMES = 100, MIN_USERS = 3;
 
