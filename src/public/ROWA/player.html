@@ -89,11 +89,10 @@
 
 <script type="module">
   import {
-    $, players, byId, mountProfile, renderProfile, loadBoard, makePlayer, loadNames, applyNames, headshots, playerLabel, ordinal, daysAgo, cap
+    $, esc, players, byId, mountProfile, renderProfile, loadBoard, makePlayer, loadNames, applyNames, headshots, playerLabel, ordinal, daysAgo, cap, infoReady
   } from '/ROWA/profile.js?v=<!--#vRowa-->';
 
   const host = $('pfHost');
-  const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
   const say = html => { host.innerHTML = `<div class="gone">${html}</div>`; };
 
   // the last part of /ROWA/<id>, the server only sends this page for digits
@@ -236,7 +235,9 @@
     await named;   // otherwise the heading says the raw id for a moment
     // the name, rank and last seen go on top of the figure instead of beside it
     mountProfile(host, { page: true });
-    renderProfile(p);
+    // ?build= is the character a closest build link meant
+    const char = new URLSearchParams(location.search).get('build');
+    renderProfile(p, char);
 
     const seen = seenLine(p);
     if (seen) $('pfHeadMore').innerHTML = `<div class="pf-sub">${seen}</div>`;
@@ -247,12 +248,14 @@
 
     applyNames();
     fillFaces();
+    // the page is built here, so the browser had nothing to scroll to when it loaded
+    if (char != null && location.hash === '#pfBuild') infoReady.then(() => $('pfBuild').scrollIntoView({ block: 'center' }));
   }
 
-  // a player tile (fights most like) goes to that player's page, the popup on /rowa2 opens it in place
+  // a player tile (fights most like) or a closest build goes to that player's page, the popup on /rowa2 opens it in place
   document.addEventListener('click', e => {
     const el = e.target.closest('[data-pid]');
-    if (el) location.href = `/ROWA/${el.dataset.pid}`;
+    if (el) location.href = `/ROWA/${el.dataset.pid}` + (el.dataset.char ? `?build=${el.dataset.char}#pfBuild` : '');
   });
 
   main();

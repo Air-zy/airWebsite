@@ -221,7 +221,21 @@ pre { white-space: pre-wrap; word-wrap: break-word; color: var(--text); font-siz
 .fav-row { display: grid; grid-template-columns: 72px minmax(0, 1fr); align-items: baseline; gap: 10px; margin-top: 10px; }
 .fav-row .cbar-title { margin: 0; }
 .fav-row > div { display: flex; flex-wrap: wrap; gap: 6px; }
-.fav { padding: 5px 10px; border: 1px solid var(--border); font-size: 13px; cursor: help; }
+.fav { padding: 5px 10px; border: 1px solid var(--border); font-size: 13px; }
+.fav[title] { cursor: help; }
+/* full build, which character, its points and whoever runs the closest one */
+#pfBuild summary { width: max-content; cursor: pointer; color: var(--accent); }
+#pfBuild summary h3 { display: inline; }
+#pfBuild [open] summary { margin-bottom: 10px; }
+.build-pick {
+  width: 100%; max-width: 320px; padding: 7px 8px; background: var(--panel); border: 1px solid var(--border);
+  color: var(--text); font: inherit; font-size: 13px; cursor: pointer;
+}
+.pt { margin-right: 10px; font-size: 13px; color: var(--muted); }
+.pt b { color: var(--text); }
+.twin { margin-top: 14px; font-size: 13px; line-height: 1.5; color: var(--muted); }
+.link { padding: 0; background: none; border: 0; color: var(--accent); font: inherit; cursor: pointer; }
+.link:hover, .link:focus-visible { text-decoration: underline; text-underline-offset: 0.15em; }
 
 /* combat share bars, plain flex so widths tween between players */
 .cbar-title { font-size: 12px; color: var(--muted); margin: 10px 0 5px; }

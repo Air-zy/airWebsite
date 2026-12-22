@@ -963,30 +963,112 @@ function favoriteWeapon(p) {
   return name && { name, share: n / total };
 }
 
+// one pick, what it does and anything else worth knowing on hover. rare and up keep their chart colour
+const itemTag = (a, one, ...more) => {
+  const tier = a.tier && a.tier !== 'common';
+  const why = [tier && `${cap(a.tier)} ${one}`, a.desc, ...more].filter(Boolean).join('\n');
+  return `<span class="fav"${tier ? ` style="border-color:${tierColor(a.tier)}"` : ''}${why ? ` title="${esc(why)}"` : ''}>${esc(a.name)}</span>`;
+};
+const tagRow = (title, tags) => tags.length ? `<div class="fav-row"><span class="cbar-title">${title}</span><div>${tags.join('')}</div></div>` : '';
+
 async function renderFavorites(p) {
   await infoReady;
   if (current !== p) return;
   const pct = v => Math.round(v * 100) + '%';
-  // just the names, the why behind each is on hover. rare and up keep their chart colour
-  const tag = (a, one) => {
-    const tier = a.tier && a.tier !== 'common';
-    const why = [tier && `${cap(a.tier)} ${one}`, a.desc, `${pct(a.share)} of their builds, ${pct(a.others)} for everyone else`];
-    return `<span class="fav"${tier ? ` style="border-color:${tierColor(a.tier)}"` : ''} title="${why.filter(Boolean).join('\n')}">${a.name}</span>`;
-  };
-  const row = (kind, title) => {
-    const f = favorites(p, kind);
-    return f.length ? `<div class="fav-row"><span class="cbar-title">${title}</span><div>${f.map(a => tag(a, LOADOUTS[kind].one)).join('')}</div></div>` : '';
-  };
+  const row = (kind, title) => tagRow(title, favorites(p, kind).map(a =>
+    itemTag(a, LOADOUTS[kind].one, `${pct(a.share)} of their builds, ${pct(a.others)} for everyone else`)));
   const wep = favoriteWeapon(p);
-  const rows = (wep ? `<div class="fav-row"><span class="cbar-title">Weapon</span><div><span class="fav" title="${pct(wep.share)} of their fights">${wep.name}</span></div></div>` : '') +
+  const rows = tagRow('Weapon', wep ? [itemTag(wep, 'weapon', `${pct(wep.share)} of their fights`)] : []) +
     row('talents', 'Talents') + row('abilities', 'Abilities');
   const el = $('pfFavorites');
   el.hidden = !rows;
   el.innerHTML = rows && `<h3>Favorites</h3>${rows}`;
 }
 
+// ---- full builds: a character's points and every pick, and whoever runs the closest one ----
+// where the points went, in the save's order. bstats and wstats pack 4 bits a stat, lowest first, and elems
+// is a list. nothing says the order: it is the one where every saved pick meets the requirement it was drafted on
+const BASE_STATS = ['mind', 'dexterity', 'fortitude', 'strength'], WEAPON_STATS = ['light weapons', 'medium weapons', 'heavy weapons'];
+const ELEMENTS = ['flame', 'ice', 'earth', 'wind', 'blood', 'creation', 'light', 'dark', 'lightning'];
+const pointsOf = s => new Map([
+  ...BASE_STATS.map((k, i) => [k, s.bstats >> 4 * i & 15]),
+  ...WEAPON_STATS.map((k, i) => [k, s.wstats >> 4 * i & 15]),
+  ...ELEMENTS.map((k, i) => [k, s.elems?.[i] || 0])
+].filter(([, n]) => n));
+console.assert([...pointsOf({ bstats: 0x6846, wstats: 0x222, elems: [0, 3] })].join() ===
+  'mind,6,dexterity,4,fortitude,8,strength,6,light weapons,2,medium weapons,2,heavy weapons,2,ice,3', 'points decode broke');
+
+// a player's characters that have picked anything, most fights first. char is its place in the save, for links.
+// kept, since looking for the closest build asks for everyone's
+const builds = new Map();
+function buildsOf(p) {
+  if (builds.has(p)) return builds.get(p);
+  const once = items => [...new Map(items.map(a => [a.name, a])).values()];
+  const list = (Array.isArray(p.decodedSlots) ? p.decodedSlots : []).map((s, char) => {
+    // abilities the hotbar has no room for are in the inventory
+    const abilities = once([...LOADOUTS.abilities.items(s), ...LOADOUTS.abilities.items({ hotbar: s.inventory })]);
+    const talents = once(LOADOUTS.talents.items(s));
+    return {
+      p, char, name: s.name || `Character #${char + 1}`, lvl: s.lvl || 1, wins: s.wins || 0, loss: s.loss || 0,
+      points: pointsOf(s), weapons: LOADOUTS.weapons.items(s), talents, abilities,
+      picks: new Set([...talents, ...abilities].map(a => a.name))
+    };
+  }).filter(b => b.picks.size).sort((a, b) => b.wins + b.loss - a.wins - a.loss || b.lvl - a.lvl);
+  builds.set(p, list);
+  return list;
+}
+
+// the character of anyone else on the board with the most in common: the share of these picks it also has
+// plus the share of these points it also put in the same place
+function closestBuild(b) {
+  const total = sum([...b.points.values()]);
+  let best = null;
+  for (const q of players) {
+    if (q.id === b.p.id) continue;
+    for (const o of buildsOf(q)) {
+      const picks = [...b.picks].filter(x => o.picks.has(x)).length;
+      const points = sum([...b.points].map(([k, n]) => Math.min(n, o.points.get(k) || 0)));
+      const score = picks / b.picks.size + points / (total || 1);
+      if (!best || score > best.score) best = { o, picks, points, total, score };
+    }
+  }
+  return best;
+}
+
+function buildHtml(b) {
+  const count = (n, k) => `<span class="pt"><b>${n}</b> ${k}</span>`;
+  const points = [...b.points].sort((x, y) => y[1] - x[1]).map(([k, n]) => count(n, k));
+  const record = [count(b.wins, b.wins === 1 ? 'win' : 'wins'), count(b.loss, b.loss === 1 ? 'loss' : 'losses')];
+  const near = closestBuild(b);
+  return (b.lvl < 15 ? tagRow('Level', [count(b.lvl, 'of 15')]) : '') + tagRow('Record', record) + tagRow('Points', points) +
+    ['weapons', 'talents', 'abilities'].map(kind =>
+      tagRow(kind === 'weapons' && b.weapons.length === 1 ? 'Weapon' : cap(kind), b[kind].map(a => itemTag(a, LOADOUTS[kind].one)))).join('') +
+    (near?.picks ? `<div class="twin">Closest build on the board: <button type="button" class="link" data-pid="${near.o.p.id}" data-char="${near.o.char}"><span data-uid="${near.o.p.id}">${playerLabel(near.o.p.id)}</span>'s ${esc(near.o.name)}</button>,
+      with ${near.picks} of these ${b.picks.size} picks and ${near.points} of these ${near.total} points.</div>` : '');
+}
+
+// closed until asked for, it is long. char opens it on that character, their most fought with one otherwise
+async function renderBuild(p, char) {
+  await infoReady;
+  if (current !== p) return;
+  const list = buildsOf(p), el = $('pfBuild');
+  el.hidden = !list.length;
+  if (!list.length) return;
+  const show = c => list.find(b => c != null && b.char === Number(c)) || list[0];
+  const first = show(char);
+  el.innerHTML = `<details${char != null ? ' open' : ''}><summary><h3>Full build</h3></summary>
+    <select class="build-pick" aria-label="Character">${list.map(b =>
+      `<option value="${b.char}"${b === first ? ' selected' : ''}>${esc(b.name)}</option>`).join('')}</select>
+    <div></div></details>`;
+  const pick = el.querySelector('select'), body = pick.nextElementSibling;
+  body.innerHTML = buildHtml(first);
+  pick.addEventListener('change', () => { body.innerHTML = buildHtml(show(pick.value)); });
+}
+
 // ---- the profile itself ----
 const $ = id => document.getElementById(id);
+// players name their characters, so those never go into html as they are
+const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
 
 // the figure on the left and the stats beside it. the rating chart and the combat bars sit outside
 // #pfHighlights on purpose: that gets its innerHTML replaced on every open, which would reset the
@@ -1024,6 +1106,7 @@ const profileHtml = page => {
         <div id="pfSimilar"></div>
       </div>
       <div id="pfFavorites" class="hl-group" hidden></div>
+      <div id="pfBuild" class="hl-group" hidden></div>
       <div id="pfMore"></div>
       <pre id="pfJson" hidden></pre>
       <div class="pf-foot">
@@ -1047,7 +1130,8 @@ function mountProfile(host, { page = false } = {}) {
 // the player the profile shows, live for the page that imports it
 let current = null;
 
-function renderProfile(p) {
+// char is which of their characters the full build opens on, see renderBuild
+function renderProfile(p, char) {
   current = p;
   // the name opens their roblox profile in a new tab. data-uid so applyNames swaps in the name if it lands late
   $('pfName').innerHTML = `<a href="https://www.roblox.com/users/${p.id}/profile" target="_blank" rel="noopener" data-uid="${p.id}"></a>`;
@@ -1068,6 +1152,7 @@ function renderProfile(p) {
   renderCombat(p);
   renderStyleLine(p);
   renderFavorites(p);
+  renderBuild(p, char);
   loadFigure(p);
 
   const displayObj = {
@@ -1083,7 +1168,7 @@ function renderProfile(p) {
 }
 
 export {
-  Chart, $, players, byId, current, mountProfile, renderProfile, stopFigure, loadBoard, makePlayer,
+  Chart, $, esc, players, byId, current, mountProfile, renderProfile, stopFigure, loadBoard, makePlayer,
   // names, faces and figures
   playerLabel, applyNames, loadNames, headshots, onceVisible, fillWhenNear, fillFigures, playerTile,
   // numbers

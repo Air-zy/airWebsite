@@ -795,9 +795,9 @@
   document.getElementById('pfFootStart').innerHTML = `<button type="button" id="vsFromProfile" class="btn">Compare with someone</button>
     <a id="pfPage" class="btn" href="">Their page</a>`;
 
-  function openPlayerModal(p) {
+  function openPlayerModal(p, char) {
     setParam('id', p.id);
-    renderProfile(p);
+    renderProfile(p, char);
     document.getElementById('pfPage').href = `/ROWA/${p.id}`;
     if (!modal.open) modal.showModal();
   }
@@ -1851,7 +1851,7 @@
     const p = el && byId.get(el.dataset.pid);
     if (!p) return;
     finderResults.hidden = true;
-    openPlayerModal(p);
+    openPlayerModal(p, el.dataset.char);
   });
 
   document.addEventListener('keydown', (e) => {
