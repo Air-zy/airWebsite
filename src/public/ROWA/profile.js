@@ -868,7 +868,9 @@ function renderStyleLine(p) {
     (mates.length ? `, like ${mates.map(q => `<span data-uid="${q.id}">${playerLabel(q.id)}</span>`).join(' and ')}` : '');
 }
 
-const TIERS = ['common', 'rare', 'ultimate'];
+// draft tiers from lowest to highest, coloured by the --tier-s in rowa.css. one the game adds later is dark grey till its there
+const TIERS = ['common', 'rare', 'epic', 'ultimate'];
+const tierColor = t => tok(`--tier-${t}`) || tok('--context');
 
 // card names come off the game's registry on github, through the server's cache
 let cardInfo = {};
@@ -938,11 +940,11 @@ async function renderFavorites(p) {
   await cardsReady;
   if (current !== p) return;
   const pct = v => Math.round(v * 100) + '%';
-  // just the names, the why behind each is on hover. rare and ultimate keep their chart colour
+  // just the names, the why behind each is on hover. rare and up keep their chart colour
   const tag = a => {
     const tier = a.tier && a.tier !== 'common';
     const why = [tier && `${cap(a.tier)} talent`, a.desc, `${pct(a.share)} of their builds, ${pct(a.others)} for everyone else`];
-    return `<span class="fav"${tier ? ` style="border-color:var(--series-${TIERS.indexOf(a.tier) + 1})"` : ''} title="${why.filter(Boolean).join('\n')}">${a.name}</span>`;
+    return `<span class="fav"${tier ? ` style="border-color:${tierColor(a.tier)}"` : ''} title="${why.filter(Boolean).join('\n')}">${a.name}</span>`;
   };
   const row = (kind, title) => {
     const f = favorites(p, kind);
@@ -1060,5 +1062,5 @@ export {
   statLabels, combatVec, maxDelta, DEF_LABELS, ATK_LABELS, STAT_COLORS, SPLIT_KEY, fillCombatBar,
   pm, quarter, ordinal, isUnknownSeg, CROWN, words, cap,
   // what people run and how they fight
-  TIERS, cardsReady, LOADOUTS, loadoutShares, styles, styleOf, styleAvg, STYLE_TOP, STYLE_STATS
+  TIERS, tierColor, cardsReady, LOADOUTS, loadoutShares, styles, styleOf, styleAvg, STYLE_TOP, STYLE_STATS
 };

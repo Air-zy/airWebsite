@@ -697,7 +697,7 @@
     tok, sum, mean, median, expected, START, daysAgo, headToHead,
     statLabels, combatVec, maxDelta, DEF_LABELS, ATK_LABELS, STAT_COLORS, SPLIT_KEY, fillCombatBar,
     pm, quarter, ordinal, isUnknownSeg, CROWN, words, cap,
-    TIERS, cardsReady, LOADOUTS, loadoutShares, styles, styleOf, styleAvg, STYLE_TOP, STYLE_STATS
+    TIERS, tierColor, cardsReady, LOADOUTS, loadoutShares, styles, styleOf, styleAvg, STYLE_TOP, STYLE_STATS
   } from '/ROWA/profile.js?v=<!--#vRowa-->';
 
   const lbWrap = document.getElementById('lbWrap');
@@ -1409,7 +1409,7 @@
 
     // talents split by draft tier, one colour each. abilities have no tier, so one series
     const groups = kind === 'talents'
-      ? TIERS.map((t, i) => ({ label: cap(t), color: tok(`--series-${i + 1}`), items: shown.filter(a => a.tier === t) })).filter(g => g.items.length)
+      ? [...new Set([...TIERS, ...shown.map(a => a.tier)])].map(t => ({ label: cap(t), color: tierColor(t), items: shown.filter(a => a.tier === t) })).filter(g => g.items.length)
       : [{ label: cap(L.many), color: tok('--series-1'), items: shown }];
     const datasets = groups.map(g => ({
       label: g.label, items: g.items, data: g.items.map(a => ({ x: a.slots, y: wr(a), a })),

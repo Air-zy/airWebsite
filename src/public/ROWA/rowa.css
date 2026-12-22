@@ -13,12 +13,15 @@
   --silver: #cfd3da;
   --bronze: #c98a5a;
   --display: 'Archivo Black', Impact, 'Arial Black', sans-serif;
-  /* chart marks. series 1 to 3 passed the colourblind and contrast checks together on --bg,
-     every pair, so they hold up even in a scatter. context is the de-emphasis grey behind
-     a highlighted mark. text never wears these */
+  /* chart marks. the series pair and the talent tiers each passed the colourblind and contrast
+     checks together on --bg, every pair, so they hold up even in a scatter. context is the
+     de-emphasis grey behind a highlighted mark. text never wears these */
   --series-1: #b8862e;
   --series-2: #3987e5;
-  --series-3: #d55181;
+  --tier-common: #d8d4cc;
+  --tier-rare: #d2a54b;
+  --tier-epic: #549670;
+  --tier-ultimate: #a894d6;
   --context: #6e6555;
 }
 html {
