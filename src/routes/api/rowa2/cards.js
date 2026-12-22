@@ -1,6 +1,8 @@
-// talent card names, pulled from the game's public registry so a new card shows up here
-// as soon as it is pushed. github gets asked at most once an hour
-const REGISTRY = 'https://raw.githubusercontent.com/ROWA-dev/Changelog/main/Cards/registry.luau';
+const envDecrypt = require('../../../FallbackEncryption/envDecrypt.js');
+
+// talent card names, pulled from the game's registry so a new card shows up here as soon as
+// it is pushed. the repo is private, so it takes a token. github gets asked at most once an hour
+const REGISTRY = 'https://api.github.com/repos/ROWA-dev/Changelog/contents/Cards/registry.luau?ref=main';
 
 // a quoted luau string field inside one entry, "..." or '...'. the page drops these into html,
 // so angle brackets never make it out
@@ -28,7 +30,12 @@ function parse(text) {
 }
 
 async function load() {
-  const res = await fetch(REGISTRY, { signal: AbortSignal.timeout(8000) });
+  // decrypted here and not at boot, so a missing token only costs the card names
+  const token = envDecrypt(process.env.airKey, process.env.rowaRepoPat);
+  const res = await fetch(REGISTRY, {
+    headers: { Authorization: `Bearer ${token}`, Accept: 'application/vnd.github.raw+json', 'User-Agent': 'airzy.ca' },
+    signal: AbortSignal.timeout(8000),
+  });
   if (!res.ok) throw new Error(`github ${res.status}`);
   return parse(await res.text());
 }
