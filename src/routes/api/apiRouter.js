@@ -24,9 +24,8 @@ const rowaRig = require('../rblxapp/routes/rowaRig.js');
 router.get('/rowa-rig/:userId', limiter({ windowMs: 30 * 1000, max: 120 }), rowaRig.rig);
 router.get('/rowa-asset/:assetId', limiter({ windowMs: 30 * 1000, max: 300 }), rowaRig.asset);
 
-const animeBlob = require('./anime3/blob.js');
-router.get('/anime3/data',         animeBlob(() => 'anime')                );
-router.get('/anime3/coords',       animeBlob(req => req.query.v === '2' ? 'animeCoords2' : 'animeCoords'));
+// what /anime runs on
+router.use('/anime', require('./anime.js'));
 
 // the live roblox numbers in how i started on the home page
 router.get('/roblox-stats',        require('./api_robloxStats.js')         );

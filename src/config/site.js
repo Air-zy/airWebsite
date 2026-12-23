@@ -146,6 +146,8 @@ module.exports = {
     vRoblox: version(['roblox/roblox.css', 'roblox/roblox.js', 'roblox/figure.worker.js', 'roblox/figure/rig.json']),
     // what /rowa2 and a player's page share. profile.js hands its own on to r6.js and playstyle.js, so they're in here as well
     vRowa: version(['ROWA/rowa.css', 'ROWA/texture.js', 'ROWA/profile.js', 'ROWA/r6.js', 'ROWA/playstyle.js']),
+    // /anime's own css and js. data.js hands it on to its worker, and the worker to recommend.js
+    vAnime: version(fs.readdirSync(__dirname + '/../public/anime').filter(f => /\.(js|css)$/.test(f)).sort().map(f => 'anime/' + f)),
     // the chess page's (chess.html loads analysis.js with it, analysis.js passes it on to the workers, the opening books
     // and the sounds). the engines' wasm stays out, a new cynical would make everyone download its 43 MB with a new
     // page, and the files the workers load by name (chess.js, rules.js, verityb.js) can't carry it
@@ -165,10 +167,11 @@ if (require.main === module) {
   const html = fs.readFileSync(__dirname + '/../public/index.html', 'utf8');
   const chess = fs.readFileSync(__dirname + '/../public/chess.html', 'utf8');
   const roblox = fs.readFileSync(__dirname + '/../public/roblox/roblox.html', 'utf8');
+  const anime = fs.readFileSync(__dirname + '/../public/anime/index.html', 'utf8');
   const rowa = ['ROWA/rowa2.html', 'ROWA/player.html', 'ROWA/tourny.html'].map(f => fs.readFileSync(__dirname + '/../public/' + f, 'utf8'));
 
   // every token a page asks for has to exist here, and every shape has to be used by one of them
-  const used = [...[html, chess, roblox, ...rowa].join('').matchAll(/<!--#(\w+)-->/g)].map(m => m[1]);
+  const used = [...[html, chess, roblox, anime, ...rowa].join('').matchAll(/<!--#(\w+)-->/g)].map(m => m[1]);
   a.ok(used.length, 'index.html lost its tokens');
   for (const page of rowa) for (const f of ['/ROWA/rowa.css?v=<!--#vRowa-->', '/ROWA/texture.js?v=<!--#vRowa-->', '/ROWA/profile.js?v=<!--#vRowa-->'])
     a.ok(page.includes(f), `a rowa page loads ${f}`);
@@ -180,6 +183,7 @@ if (require.main === module) {
   for (const m of roblox.matchAll(/(?:href|src)="([^"]+)"/g)) a.ok(!m[1].startsWith('.'), `relative path ${m[1]} in roblox.html`);
   for (const f of ['/css/main.css?v=<!--#v-->', '/roblox/roblox.css?v=<!--#vRoblox-->', '/roblox/roblox.js?v=<!--#vRoblox-->'])
     a.ok(roblox.includes(f), `roblox.html loads ${f}`);
+  for (const m of anime.matchAll(/(?:src|stylesheet" href)="([^"]+)"/g)) a.ok(/^\/anime\/.+\?v=<!--#vAnime-->$/.test(m[1]), `${m[1]} in anime/index.html has no ?v`);
   for (const m of roblox.matchAll(/#i-([a-z0-9-]+)/g)) a.ok(module.exports.html.icons.includes(`id="${m[0].slice(1)}"`), `sprite lost ${m[1]}`);
   for (const k of used) a.ok(k in module.exports.html, `no such token ${k}`);
   for (const k of Object.keys(module.exports.html)) a.ok(used.includes(k), `${k} is dead`);

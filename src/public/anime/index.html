@@ -1,0 +1,106 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Anime map</title>
+<meta name="description" content="a map of 20,000 anime with similar shows close together, and recommendations from the ones you liked">
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<link rel="preload" as="font" type="font/woff2" href="/fonts/zen-kaku-gothic-new-latin-400-normal.woff2" crossorigin>
+<link rel="stylesheet" href="/anime/app.css?v=<!--#vAnime-->">
+</head>
+<body>
+<header class="bar">
+  <h1 class="vh">Anime map and recommendations</h1>
+  <div class="tabs" role="tablist" aria-label="View">
+    <button class="tab" role="tab" id="tab-map" aria-controls="view-map" aria-selected="true">Map</button>
+    <button class="tab" role="tab" id="tab-recs" aria-controls="view-recs" aria-selected="false" tabindex="-1">Recommend</button>
+  </div>
+  <div class="find map-only">
+    <input type="search" id="q" placeholder="Find a show on the map" aria-label="Find a show on the map" autocomplete="off" role="combobox" aria-controls="found" aria-expanded="false" aria-autocomplete="list">
+    <ul id="found" role="listbox" aria-label="Shows found"></ul>
+  </div>
+  <fieldset class="layers map-only">
+    <legend class="vh">Show on the map</legend>
+    <label><input type="checkbox" id="adult">Adult titles</label>
+    <label title="Anime with no recommendations of their own, drawn around a related show"><input type="checkbox" id="related" checked><svg width="12" height="12" aria-hidden="true"><circle cx="6" cy="6" r="3" fill="currentColor" opacity="0.6"/></svg>Related entries</label>
+    <label title="Anime with neither recommendations nor a related show, placed by their tags: roughly where, not who is next to them"><input type="checkbox" id="tagged"><svg width="12" height="12" aria-hidden="true"><rect x="3" y="3" width="6" height="6" fill="currentColor" opacity="0.6"/></svg>Placed by tags</label>
+    <span id="tagstatus" aria-live="polite"></span>
+  </fieldset>
+  <button class="btn end map-only" id="about" aria-expanded="false" aria-controls="side">About</button>
+</header>
+
+<section id="view-map" role="tabpanel" aria-labelledby="tab-map">
+  <canvas id="c" role="img" aria-label="Map of anime, similar shows close together"></canvas>
+  <aside id="side" hidden aria-live="polite"></aside>
+  <div id="legend"></div>
+  <div id="tip" hidden></div>
+</section>
+
+<section id="view-recs" role="tabpanel" aria-labelledby="tab-recs" hidden>
+  <div class="picks-col">
+    <div class="picks-head"><h2>Your picks</h2><button class="link" id="clear" hidden>Clear all</button></div>
+    <div class="find">
+      <input type="search" id="rq" placeholder="Add a show you liked or didn’t" aria-label="Add a show you liked or didn’t" autocomplete="off" role="combobox" aria-controls="rfound" aria-expanded="false" aria-autocomplete="list">
+      <ul id="rfound" role="listbox" aria-label="Shows found"></ul>
+    </div>
+    <p class="hint" id="picks-empty">Enter adds a show as liked; the buttons beside it say which.</p>
+    <ul id="picks"></ul>
+
+    <details id="tuning">
+      <summary>Tuning</summary>
+      <fieldset class="seg">
+        <legend>How picks combine</legend>
+        <div class="seg-row">
+          <label><input type="radio" name="mode" value="and"><span>In between</span></label>
+          <label><input type="radio" name="mode" value="or"><span>Mix</span></label>
+          <label><input type="radio" name="mode" value="anime3"><span>anime3</span></label>
+        </div>
+        <p class="hint" id="mode-hint"></p>
+      </fieldset>
+      <label class="slider"><span>Popular or obscure</span><output id="beta-v"></output>
+        <input type="range" id="beta" min="0" max="1" step="0.05">
+        <span class="ends"><span>Popular</span><span>Obscure</span></span></label>
+      <label class="slider"><span>Newer shows first</span><output id="rec-v"></output>
+        <input type="range" id="rec" min="0" max="1" step="0.05">
+        <span class="ends"><span>Any age</span><span>Newer</span></span></label>
+      <label class="slider"><span>Better-rated shows first</span><output id="qual-v"></output>
+        <input type="range" id="qual" min="0" max="12" step="1">
+        <span class="ends"><span>Any rating</span><span>Better rated</span></span></label>
+      <p class="hint">On MyAnimeList users’ lists, 0.25 and 6 tested best with In between.</p>
+      <label class="slider"><span>How far a like reaches</span><output id="al-v"></output>
+        <input type="range" id="al" min="0.05" max="0.8" step="0.05">
+        <span class="ends"><span>Further</span><span>Closer</span></span></label>
+      <label class="slider"><span>How far a dislike reaches</span><output id="ad-v"></output>
+        <input type="range" id="ad" min="0.05" max="0.9" step="0.05">
+        <span class="ends"><span>Further</span><span>Closer</span></span></label>
+      <label class="slider"><span>How hard a dislike pushes down</span><output id="ds-v"></output>
+        <input type="range" id="ds" min="0" max="8" step="0.5">
+        <span class="ends"><span>Not at all</span><span>Hard</span></span></label>
+      <label class="check"><input type="checkbox" id="fold">Group each show’s seasons and movies</label>
+      <label class="check"><input type="checkbox" id="hide-adult">Hide adult titles</label>
+      <button class="btn" id="reset">Reset tuning</button>
+    </details>
+  </div>
+
+  <div class="results-col">
+    <div id="start" hidden>
+      <h2>Find something to watch</h2>
+      <p>Like a few shows, and this fills with what their fans also recommend, the ones that fit all your picks first. A show you didn’t like pushes its kind down.</p>
+      <p id="season"></p>
+    </div>
+    <div id="rhead" hidden><h2 id="rcount"></h2><span id="rtime"></span></div>
+    <div id="rnotes"></div>
+    <ol id="results"></ol>
+    <p id="near"></p>
+    <p id="credit" class="credit"></p>
+  </div>
+</section>
+
+<script src="/anime/data.js?v=<!--#vAnime-->"></script>
+<script src="/anime/common.js?v=<!--#vAnime-->"></script>
+<script src="/anime/map.js?v=<!--#vAnime-->"></script>
+<script src="/anime/recs.js?v=<!--#vAnime-->"></script>
+<script src="/anime/app.js?v=<!--#vAnime-->"></script>
+</body>
+</html>

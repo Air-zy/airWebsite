@@ -1,5 +1,5 @@
 // brotli for the files that only change on deploy, squeezed once after the boot minify instead of on every request.
-// cloudflare caches none of the .tsv, .wasm and .bin it gets (cf-cache-status DYNAMIC), so every visit made this
+// cloudflare caches none of the .tsv and .wasm it gets (cf-cache-status DYNAMIC, it does keep .bin), so every visit made this
 // server squeeze them again: the chess openings (437 KB at quality 11) took 10s live. it caches no pages either, and
 // those are fixed once the minify has filled their tokens. all at 11, brotli's smallest, smallest first so the text is
 // ready within seconds of boot. until a file's .br is written the compression middleware in server.js squeezes it on the fly.

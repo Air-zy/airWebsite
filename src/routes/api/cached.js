@@ -1,7 +1,8 @@
 // something slow read at most every ttl (30s unless told), one read at a time. a failed read serves the last good copy
-// and tries again in 30s, only a first read that fails throws. get.set(value) swaps in what a save just wrote
+// and tries again in 30s, only a first read that fails throws. get.set(value) swaps in what a save just wrote.
+// with { wait: false } only the first read is waited for, later ones happen behind the last copy
 const RETRY = 30 * 1000;
-module.exports = (name, read, ttl = RETRY) => {
+module.exports = (name, read, ttl = RETRY, { wait = true } = {}) => {
   let data = null;
   let fetchedAt = 0;
   let reading = null;
@@ -22,7 +23,7 @@ module.exports = (name, read, ttl = RETRY) => {
           console.error(`[${name}] read failed, serving the last copy:`, err.message);
         })
         .finally(() => { reading = null; });
-      await reading;
+      if (wait || !data) await reading;
     }
     return data;
   }
@@ -71,6 +72,15 @@ if (require.main === module) {
     a.strictEqual(await slowly(), 1, 'an hour long ttl holds for the hour');
     Date.now = () => now() + 61 * 60e3;
     a.strictEqual(await slowly(), 2);
+    Date.now = now;
+
+    let n = 0;
+    const behind = module.exports('test', async () => ++n, 3600e3, { wait: false });
+    a.strictEqual(await behind(), 1, 'the first read is waited for');
+    Date.now = () => now() + 61 * 60e3;
+    a.strictEqual(await behind(), 1, 'a later one is not');
+    await new Promise(setImmediate);
+    a.strictEqual(await behind(), 2, 'but is there the next time');
     Date.now = now;
 
     let release;

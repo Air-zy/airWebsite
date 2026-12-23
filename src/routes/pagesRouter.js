@@ -22,5 +22,9 @@ router.get('/rowa2',      page('/ROWA/rowa2.html'));
 router.get('/rowa2/tourny', page('/ROWA/tourny.html'));
 router.get('/posing',     page('/ROWA/posing.html'));
 router.get('/chess',      page('/chess.html'));
+// the map is /anime/, its folder's index.html. this is the same page with its other tab open
+router.get('/anime/recommend', page('/anime/index.html'));
+// the page before it, for old links
+router.get(['/anime3', '/anime3/main.html'], (req, res) => res.redirect(301, '/anime/'));
 
 module.exports = router;

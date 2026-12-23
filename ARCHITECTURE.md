@@ -183,8 +183,8 @@ flowchart LR
   FS --> A3["tokenUsage/people2<br/>the friends list"]
   FS --> A4["tokenUsage/adresses2<br/>visitor registry, gzipped"]
 
-  APP --> FS2[("firestore 2<br/>firebaseJsonKey2")]
-  FS2 --> A6["def/anime chunks<br/>the anime graph's data and coords<br/>read once, kept brotlied"]
+  APP --> AD{{"alwaysdata"}}
+  AD --> A6["/anime's files, made there every monday<br/>looked at every hour, the last two sets kept"]
 
   APP --> FS3[("avy's firestore<br/>azyFirebaseJSON")]
   FS3 --> A7["status/main<br/>my discord status, /presence and last online"]

@@ -1,6 +1,6 @@
 # airWebsite
 
-Monolith personal site on Node and Express. Portfolio, plus a bunch of tools and demos (chess analysis board with its own engines, roblox portfolio, anime relationship graph, connect 4 AI, ROWA leaderboards). Runs at [airzy.ca](https://airzy.ca).
+Monolith personal site on Node and Express. Portfolio, plus a bunch of tools and demos (chess analysis board with its own engines, roblox portfolio, a map of anime with a recommender, connect 4 AI, ROWA leaderboards). Runs at [airzy.ca](https://airzy.ca).
 
 Firestore for most data, one postgres db for the guestbook. Assets get minified from `src/public` into `src/dist` at boot. Secrets are stored encrypted with AES-128-CBC, `src/FallbackEncryption/envDecrypt.js` opens them with `node:crypto`.
 
@@ -41,7 +41,7 @@ src/
 ├── config/                 site.js, the one copy of the socials, skills and nav. default.json, the log path
 ├── DATABASE/               postgres, the guestbook
 ├── FallbackEncryption/     envDecrypt, AES-128-CBC through node:crypto
-├── firebase/               firestore, three projects: the main one, the anime data, avy's for my status
+├── firebase/               firestore, two projects: the main one, avy's for my status
 ├── heartSystem/            keeps external services warm
 ├── modules/                account service, minifier, precompress, my discord status
 ├── public/                 frontend source
@@ -142,8 +142,9 @@ Things that look wrong at a glance but arent, so nobody "fixes" them:
   and cached in memory so renames show on old notes.
 - The boot brotlis every page and asset once (`modules/precompress.js`), except files over 10 MB, which `compression` skips
   too. Cynical's 84 MB wasm only shrinks to 90%, and squeezing it was most of the boot's memory peak on a 512 MB box.
-- `/api/anime3/data` and `/api/anime3/coords` read their firestore blobs once and keep the brotlied answer (`anime3/blob.js`).
-  A new upload shows after a restart.
+- `/anime` does everything in the browser, the recommender in a worker. Its data is made every monday by the anime4 repo's
+  weekly job on alwaysdata. `/api/anime` looks there every hour, keeps the last two sets in memory and hands them on
+  (`api/anime.js`), so a new week needs no deploy. `animeSource` points it at a folder instead, `C:/anime4/data/site` say.
 - Older accounts still have an `email` field and `email:<address>` index docs in firestore. Nothing reads them, safe to delete.
 - `/api/cluster-units` needs an `Authorization` header, cluster nodes send `airWebToken`.
 - `/api/roblox-stats` is the live game count and visits in "how i started", and every number on `/roblox`. It asks roblox at
