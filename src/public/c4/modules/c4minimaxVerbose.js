@@ -9,7 +9,6 @@ import {
   rawUndrop,
   tokenGridHeights,
   checkWin,
-  checkWin2,
   cols,
   rows,
   weightingGridInvert,
@@ -40,8 +39,8 @@ function heuristic() {
     if (h+1 <= rows) {
      
       // trap bonus
-      const redwin = checkWin2(i, h+1, 1);
-      const yelwin = checkWin2(i, h+1, 2);
+      const redwin = checkWin(i, h+1, 1);
+      const yelwin = checkWin(i, h+1, 2);
       if (redwin) {
         score -= 400;
       } else if (yelwin) {

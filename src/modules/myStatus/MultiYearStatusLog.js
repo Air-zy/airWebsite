@@ -17,12 +17,6 @@ class MultiYearStatusLog {
         this.getYearLog(year).set(d, isOnline);
     }
 
-    get(date) {
-        const d = new Date(date);
-        const year = d.getUTCFullYear();
-        return this.getYearLog(year).get(d);
-    }
-
     /**
    * Returns the most recent online hour at or before `beforeDate`.
    * Returns null if no online hour exists.
@@ -71,14 +65,6 @@ class MultiYearStatusLog {
         }
 
         return result;
-    }
-
-    serialize() {
-        const years = {};
-        for (const [year, log] of this.byYear) {
-            years[year] = log.toJSON();
-        }
-        return JSON.stringify({ years });
     }
 
     static deserialize(input) {

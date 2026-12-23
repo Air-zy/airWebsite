@@ -255,7 +255,11 @@
       return card;
     }
 
+    // saving replaces every project, so not while the page isn't holding all of them
+    let loaded = false;
+
     async function loadProjects() {
+      loaded = false;
       const container = document.getElementById('edit-container');
       container.innerHTML = '';
       try {
@@ -268,6 +272,7 @@
         const entries = Object.entries(projects).sort((a, b) => !!a[1].hidden - !!b[1].hidden || score(b) - score(a));
 
         entries.forEach(([key, proj]) => createProjectEditCard(key, proj, false));
+        loaded = true;
         setStatus(entries.length + ' projects loaded');
       } catch (err) {
         console.error(err);
@@ -284,6 +289,7 @@
     }
 
     async function handleSaveAll(btn) {
+      if (!loaded) return setStatus("the projects haven't loaded, refresh before saving");
       const cards = Array.from(document.querySelectorAll('.editor'));
       const out = {};
       const seen = new Set();

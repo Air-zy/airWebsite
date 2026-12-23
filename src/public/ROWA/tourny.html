@@ -293,7 +293,7 @@
   </footer>
 
 <script type="module">
-  import { $, players, byId, loadBoard, loadNames, applyNames, headshots, playerLabel, expected, median, sum, mean, isUnknownSeg, START, daysAgo, pingClass, headToHead } from '/ROWA/profile.js?v=<!--#vRowa-->';
+  import { $, esc, players, byId, loadBoard, loadNames, applyNames, headshots, playerLabel, expected, median, sum, mean, isUnknownSeg, START, daysAgo, pingClass, headToHead } from '/ROWA/profile.js?v=<!--#vRowa-->';
   import { ratingError } from '/ROWA/playstyle.js';
 
   // what was picked last time, kept on this device. it holds who's out rather than who's in, so
@@ -418,13 +418,13 @@
     }
     const { homes, pings, regions, pick } = serverFor(field);
     const n = field.length;
-    $('serverFinding').innerHTML = !pick ? 'No regions on record.' : `<b>${pick}</b>, home to ${homes.get(pick).length} of ${n}.`;
+    $('serverFinding').innerHTML = !pick ? 'No regions on record.' : `<b>${esc(pick)}</b>, home to ${homes.get(pick).length} of ${n}.`;
 
     // grouped by home in the columns' order, best ping first inside a group
     const rank = p => regions.indexOf(p.primaryRegion) + 1 || regions.length + 1;
     const rows = [...field].sort((a, b) => rank(a) - rank(b) || (pings.get(a)[a.primaryRegion] || 999) - (pings.get(b)[b.primaryRegion] || 999));
     $('serverTable').innerHTML = `<table>
-      <thead><tr><th>Player</th>${regions.map(r => `<th class="${r === pick ? 'pick' : ''}">${r}</th>`).join('')}</tr></thead>
+      <thead><tr><th>Player</th>${regions.map(r => `<th class="${r === pick ? 'pick' : ''}">${esc(r)}</th>`).join('')}</tr></thead>
       <tbody><tr class="avg"><td>Average</td>${regions.map(r => {
         const known = field.map(p => pings.get(p)[r]).filter(Boolean);
         const avg = Math.round(sum(known) / known.length);
@@ -1098,7 +1098,7 @@
     // the ping on the server, and under it their home's, so 86 reads as worse or better than they're used to
     const ping = p => {
       const here = server && pingsOf(p)[server], home = pingsOf(p)[p.primaryRegion];
-      const usual = home && p.primaryRegion !== server ? `<span class="small">${home}ms at home, ${p.primaryRegion}</span>` : '';
+      const usual = home && p.primaryRegion !== server ? `<span class="small">${home}ms at home, ${esc(p.primaryRegion)}</span>` : '';
       return here ? `<span><span class="${pingClass(here)}">${here}ms</span>${usual}</span>` : `<span class="muted">never played there${usual}</span>`;
     };
     const last = p => { const d = away(p); return d == null ? '<span class="muted">?</span>' : `<span${d >= IDLE ? ' class="idle"' : ''}>${d ? `${d} day${d === 1 ? '' : 's'} ago` : 'today'}</span>`; };
@@ -1111,7 +1111,7 @@
       </div>
       <div class="md-note small">Chance to win, from the gap in rating</div>`}
       <div class="md-row"><span>${x}</span><span>head to head</span><span>${y}</span></div>
-      ${server ? `<div class="md-row">${ping(a.p)}<span>ping on ${server}</span>${ping(b.p)}</div>` : ''}
+      ${server ? `<div class="md-row">${ping(a.p)}<span>ping on ${esc(server)}</span>${ping(b.p)}</div>` : ''}
       <div class="md-row">${last(a.p)}<span>last played</span>${last(b.p)}</div>
       ${fights.length ? `<div class="md-fights small">${fights.slice(0, 8).map(f => `<div class="md-fight"><span>${dayFmt.format(f.time * 1000)}</span><span><b>${playerLabel((f.aWon ? a : b).p.id)}</b> won</span></div>`).join('')}
         <div class="small" style="margin-top: 6px">${fights.length > 8 ? `The last 8 of ${fights.length}. ` : ''}Only the fights the game still keeps. Not in the odds, they didn't call fights better than rating does.</div></div>`
@@ -1164,20 +1164,24 @@
     renderFormat();
   }
 
-  try {
-    await loadBoard();
-  } catch (err) {
-    $('roster').innerHTML = `<div class="small">Couldn't load the board (${err.message}). Refresh.</div>`;
-    throw err;
+  // in a function, the boot minify runs terser and it cant parse a top level await
+  async function main() {
+    try {
+      await loadBoard();
+    } catch (err) {
+      $('roster').innerHTML = `<div class="small">Couldn't load the board (${err.message}). Refresh.</div>`;
+      throw err;
+    }
+    for (const p of players) p.peak = peakOf(p);
+    document.querySelector('.page').classList.add('ready');
+    renderRoster();
+    renderServer();
+    renderWhen();
+    renderFormat();
+    // names swap in where they're already drawn, and later draws read them off playerLabel
+    loadNames(players.map(p => p.id)).then(filled => { if (filled) applyNames(); });
   }
-  for (const p of players) p.peak = peakOf(p);
-  document.querySelector('.page').classList.add('ready');
-  renderRoster();
-  renderServer();
-  renderWhen();
-  renderFormat();
-  // names swap in where they're already drawn, and later draws read them off playerLabel
-  loadNames(players.map(p => p.id)).then(filled => { if (filled) applyNames(); });
+  main();
 </script>
 </body>
 </html>

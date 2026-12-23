@@ -69,15 +69,16 @@ async function _safeSet(documentRef, data, label, maxRetries = 3) {
   }
 }
 
+// the live map of ip -> Address, only turned into json when it's really going to be saved
 let adrs_lastUpdate = 0
-async function firedbAdressesSave(AddrData) {
+async function firedbAdressesSave(addresses) {
   const now = Date.now();
   if (now > adrs_lastUpdate + 6000) {
     // 1000 ms = 1 sec sooo 6 second is max update rate limit rah
     adrs_lastUpdate = now;
 
     try {
-      const json = JSON.stringify(AddrData)
+      const json = JSON.stringify(Object.fromEntries(addresses))
       const b64addrData = await gzip(json)
       await _safeSet(addrRef, {b64addrData}, 'adresses');
     } catch (err) {

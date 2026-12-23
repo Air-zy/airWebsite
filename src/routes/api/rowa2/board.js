@@ -2,6 +2,7 @@ const fs = require('fs');
 const path = require('path');
 const zlib = require('zlib');
 const { rbxApiKey, BOARD, getPlrData } = require('../../rblxapp/rowautils.js');
+const cached = require('../cached.js');
 
 // the pages' own save code (public/ROWA/playstyle.js), so the board ranks on the error a profile shows and a
 // share card names the style a profile does. it's an es module and this is commonjs, a data: url imports it on
@@ -31,17 +32,8 @@ async function listBoard() {
   return rows;
 }
 
-// the promise is the cache, so two people loading at once share one call. a failed one is dropped,
-// unless a newer one already took its place
-let list = null;
-function rows() {
-  if (!list || Date.now() - list.at > BOARD_TTL) {
-    const data = listBoard();
-    list = { at: Date.now(), data };
-    data.catch(() => { if (list?.data === data) list = null; });
-  }
-  return list.data;
-}
+// a roblox outage serves the last board, without it every player read as unranked
+const rows = cached('rowa board', listBoard, BOARD_TTL);
 
 // 8 at a time, the first load after a boot asks for every save at once
 let active = 0;
@@ -80,12 +72,12 @@ function logOf({ parseLog }, value) {
 // still unsure of sits under a lower one it is surer of. a tie keeps the game's order. a save that fails
 // keeps its row, with no stats and so no error, on its rating alone until the next list
 let joined = null;
-function players() {
-  const from = rows();
-  if (joined?.from !== from) {
+async function players() {
+  const list = await rows();
+  if (joined?.list !== list) {
     joined = {
-      from,
-      data: Promise.all([from, shared]).then(async ([list, code]) => {
+      list,
+      data: shared.then(async code => {
         const out = await Promise.all(list.map(async row => ({
           ...row,
           value: await save(row).catch(err => { console.error('[rowa board]', err.message); return null; })

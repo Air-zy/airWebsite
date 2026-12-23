@@ -2,6 +2,7 @@ const serverInfo = require('./serverInfo.js');
 const { getIP } = require('../ip_utils.js');
 const { animate, hex } = require('../cliAnim.js');
 const site = require('../../config/site.js');
+const { limiter } = require('./ratelimit.js');
 
 // powershells curl is Invoke-WebRequest and sends a Mozilla UA, so it misses on purpose
 const TERMINAL_UA = /^(curl|wget|httpie|xh|fetch|lwp-request|libwww-perl)/i;
@@ -99,6 +100,10 @@ ${hint}
 // only the blank lines go, trim would take the indent with them
 const agentCard = req => card(req, aiQuip()).replace(/^\n+|\n+$/g, '');
 
+// the animation is 44 repaints, about 20ms of cpu here and far more on the host, and this runs before the site's own
+// limiter. past 10 a minute it's the same card standing still
+const animateLimit = limiter({ windowMs: 60 * 1000, max: 10, handler: (req, res) => text(req, res, card(req)) });
+
 const middleware = (req, res, next) => {
   // index.html points here with rel=alternate (codex cli follows it) and people never land on it, so it's always the
   // agent card. noindex, it isn't the homepage
@@ -108,7 +113,7 @@ const middleware = (req, res, next) => {
   }
   if (req.path !== '/' && req.path !== '/home') return next();
 
-  if (isTerminal(req)) return animate(req, res);
+  if (isTerminal(req)) return animateLimit(req, res, err => err ? next(err) : animate(req, res));
   if (isAgent(req)) return text(req, res, agentCard(req));
   next();
 };

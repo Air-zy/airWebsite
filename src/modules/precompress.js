@@ -34,6 +34,12 @@ async function precompress(dir) {
   console.log(`[precompress] ${files.length} files in ${((Date.now() - start) / 1000).toFixed(1)}s`);
 }
 
+// a url path the way static reads it, %67 decoded and // collapsed. //chess/openings.tsv used to miss its .br, and static
+// still found the file, so it was squeezed again on every request
+const asStatic = p => {
+  try { return path.posix.normalize(decodeURIComponent(p)); } catch { return p; }
+};
+
 // file (a url path, /chess.html) as its .br when that's written and the browser takes brotli, else next(). only paths
 // precompress wrote are looked up, so nothing else in dist can be reached through here
 function send(file, req, res, next) {
@@ -48,8 +54,11 @@ function send(file, req, res, next) {
 
 // in front of express.static, so a file gets everything static's would (the auth pages' frame-ancestors header, the
 // login cookie) but from its .br. a folder's url means its index.html, as with static, so / is index.html
-const serve = (req, res, next) => ['GET', 'HEAD'].includes(req.method)
-  ? send(req.path.endsWith('/') ? req.path + 'index.html' : req.path, req, res, next) : next();
+const serve = (req, res, next) => {
+  if (!['GET', 'HEAD'].includes(req.method)) return next();
+  const file = asStatic(req.path);
+  send(file.endsWith('/') ? file + 'index.html' : file, req, res, next);
+};
 
 // a route's page: its .br, or the file itself for compression to squeeze
 const page = (file, dir) => (req, res) => send(file, req, res, () => res.sendFile(file, { root: dir }));

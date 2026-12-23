@@ -9,7 +9,7 @@ flowchart TD
   REQ([request]) --> GATE["minify gate<br/>waits only until boot build finishes"]
   GATE --> LOG["reqLogger<br/>writes trafic.log, 301s old hostnames"]
   LOG --> JSON["express.json"]
-  JSON --> GZIP["compression<br/>brotli 11 for js css svg tsv, 5 for the rest"]
+  JSON --> GZIP["compression<br/>brotli 5, until a file's .br is ready"]
   GZIP --> CK["cookieParser"]
   CK --> AU["attachUser<br/>reads signed cookie, sets req.user, no io"]
   AU --> TERM{"terminal<br/>/, /home and /index.md only"}
@@ -49,9 +49,10 @@ flowchart TD
 flowchart LR
   subgraph MINT["issued on login, register and the google callback"]
     U["uid"] --> P
+    L["loginAt"] --> P
     E["expiresAt"] --> P
-    P["payload = uid.expiresAt"] --> H["hmac sha256<br/>key = sessionSecret"]
-    H --> T["uid.expiresAt.signature"]
+    P["payload = uid.loginAt.expiresAt"] --> H["hmac sha256<br/>key = sessionSecret"]
+    H --> T["uid.loginAt.expiresAt.signature"]
   end
 
   T --> COOKIE["airzy_session<br/>httpOnly, sameSite Lax, 7 days"]
@@ -62,7 +63,7 @@ flowchart LR
   V -->|valid| USER["req.user = uid"]
 
   USER --> SLIDE{"past halfway<br/>of the 7 days?"}
-  SLIDE -->|yes| REISSUE["re issue cookie<br/>active users never get logged out"]
+  SLIDE -->|yes| REISSUE["re issue cookie<br/>up to 30 days from the login"]
   SLIDE -->|no| DONE([continue])
   REISSUE --> DONE
 

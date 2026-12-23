@@ -588,8 +588,8 @@ function regionTable(p) {
     .sort((a, b) => b.hrs - a.hrs);
   // home is the best ping and not the most hours, so it is not always the top row
   const where = [
-    !isUnknownSeg(p.primaryRegion) && `plays from ${p.primaryRegion}`,
-    !isUnknownSeg(p.os) && `on ${p.os}`
+    !isUnknownSeg(p.primaryRegion) && `plays from ${esc(p.primaryRegion)}`,
+    !isUnknownSeg(p.os) && `on ${esc(p.os)}`
   ].filter(Boolean).join(' ');
 
   if (!rows.length && !where) return '';
@@ -597,7 +597,7 @@ function regionTable(p) {
 
   return `<div class="hl-group"><h3>Regions</h3>${where && `<div class="small hl-lead">${cap(where)}</div>`}${rows.map(r => `
     <div class="reg-row">
-      <span>${r.name}</span>
+      <span>${esc(r.name)}</span>
       <span class="reg-bar"><span style="width:${r.hrs / most * 100}%"></span></span>
       <span class="muted">${r.hrs.toFixed(1)}h</span>
       <span class="reg-ping ${r.ping ? pingClass(r.ping) : 'muted'}">${r.ping ? r.ping + 'ms' : 'n/a'}</span>
@@ -630,7 +630,7 @@ function segmentAwards(me, pool) {
 
     const sharing = group.filter(q => q.rating === me.rating).length;
     out.push({
-      label: `rating in ${seg}`, top: 'highest', bottom: null, high: true,
+      label: `rating in ${esc(seg)}`, top: 'highest', bottom: null, high: true,
       rank, total: group.length,
       sole: rank === 1 && sharing === 1,
       pct: rank / group.length, beatsAvg: false,

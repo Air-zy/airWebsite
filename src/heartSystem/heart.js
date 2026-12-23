@@ -21,7 +21,7 @@ async function _req(urls) {
       'User-Agent': randomUserAgent(),
       'Accept': '*/*'
     };
-    const res = await fetch(url, { headers: myHeaders });
+    const res = await fetch(url, { headers: myHeaders, signal: AbortSignal.timeout(30 * 1000) });
 
     if (res.ok) {
       stats.success++;
@@ -52,7 +52,7 @@ async function startCycler() {
 
   async function cycle() {
     try {
-      _req(await clusterUrls());
+      await _req(await clusterUrls()); // awaited so a gist with no urls lands in this catch, it used to stop node
     } catch (err) {
       console.error("[HEART Error]", err);
     }

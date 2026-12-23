@@ -67,49 +67,6 @@ class HourlyStatusLog {
         return (this.bytes[byteIndex] & bitMask) !== 0;
     }
 
-    isOnline(date) {
-        return this.get(date);
-    }
-
-    isOffline(date) {
-        return !this.get(date);
-    }
-
-    clear(date) {
-        this.set(date, false);
-    }
-
-    fillOnline() {
-        this.bytes.fill(0xff);
-
-        // clear extra bits beyond totalHours
-        const extraBits = (this.bytes.length * 8) - this.totalHours;
-        if (extraBits > 0) {
-            const last = this.bytes.length - 1;
-            this.bytes[last] &= (0xff >>> extraBits);
-        }
-    }
-
-    fillOffline() {
-        this.bytes.fill(0);
-    }
-
-    countOnline() {
-        let count = 0;
-        for (const byte of this.bytes) {
-            let b = byte;
-            while (b) {
-                b &= (b - 1);
-                count++;
-            }
-        }
-        return count;
-    }
-
-    countOffline() {
-        return this.totalHours - this.countOnline();
-    }
-
     forEach(callback) {
         for (let i = 0; i < this.totalHours; i++) {
             const byteIndex = i >> 3;
@@ -154,10 +111,6 @@ class HourlyStatusLog {
         };
     }
 
-    serialize() {
-        return JSON.stringify(this.toJSON());
-    }
-
     static deserialize(input) {
         const obj = typeof input === "string" ? JSON.parse(input) : input;
         if (!obj || !obj.startDate || !obj.totalHours || !obj.data) {
@@ -177,27 +130,12 @@ class HourlyStatusLog {
     }
 
     static #bytesToBase64(bytes) {
-        if (typeof Buffer !== "undefined") {
-            return Buffer.from(bytes).toString("base64");
-        }
-        let binary = "";
-        for (const b of bytes) binary += String.fromCharCode(b);
-        return btoa(binary);
+        return Buffer.from(bytes).toString("base64");
     }
 
     static #base64ToBytes(base64, expectedLength) {
-        let bytes;
-        if (typeof Buffer !== "undefined") {
-            bytes = Uint8Array.from(Buffer.from(base64, "base64"));
-        } else {
-            const binary = atob(base64);
-            bytes = new Uint8Array(binary.length);
-            for (let i = 0; i < binary.length; i++) {
-                bytes[i] = binary.charCodeAt(i);
-            }
-        }
-
-        if (expectedLength != null && bytes.length !== expectedLength) {
+        const bytes = Uint8Array.from(Buffer.from(base64, "base64"));
+        if (bytes.length !== expectedLength) {
             throw new Error("Serialized byte length does not match expected size");
         }
         return bytes;

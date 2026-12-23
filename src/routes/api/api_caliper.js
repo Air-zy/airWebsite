@@ -4,8 +4,10 @@ const HOUR = 3600000, MINUTE = 60000;
 
 let body = null, at = 0, pending = null;
 
-// avy: scrapes their inline script, breaks if they rename DATA or COLS
-const grab = (html, name) => JSON.parse(html.match(new RegExp(`const ${name} = (\\[.*?\\]);\\n`, 's'))[1]);
+// avy: scrapes their inline script, breaks if they rename DATA or COLS. it's js and not json, so a number they couldn't
+// work out is a bare NaN
+const grab = (html, name) => JSON.parse(html.match(new RegExp(`const ${name} = (\\[.*?\\]);\\n`, 's'))[1]
+  .replace(/:\s*(?:NaN|-?Infinity)(?=\s*[,}\]])/g, ':null'));
 
 async function load() {
   at = Date.now();

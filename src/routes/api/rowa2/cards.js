@@ -1,4 +1,5 @@
 const envDecrypt = require('../../../FallbackEncryption/envDecrypt.js');
+const cached = require('../cached.js');
 
 // what talent cards, abilities and weapons are called, and what the first two do and their tier, pulled from
 // the game's registries so a new one shows up here as soon as it is pushed. the repo is private, so it takes a
@@ -49,17 +50,15 @@ async function load(list) {
   return parse(await res.text(), list);
 }
 
-// the promise is the cache, and the last good copy covers a github hiccup
+// the last good copy covers a github hiccup
 const serve = kind => {
-  let cache = null, good = null;
+  const get = cached(`rowa ${kind}`, () => load(LISTS[kind]), 3600e3);
   return async (req, res) => {
-    if (!cache || Date.now() - cache.at > 3600e3) cache = { at: Date.now(), data: load(LISTS[kind]) };
     try {
-      res.json(good = await cache.data);
+      res.json(await get());
     } catch (err) {
-      cache = null;
       console.warn(`[rowa ${kind}]`, err.message);
-      good ? res.json(good) : res.status(502).send(`${kind} registry unavailable`);
+      res.status(502).send(`${kind} registry unavailable`);
     }
   };
 };

@@ -4,7 +4,6 @@ html, body {
   margin: 0;
   padding: 0;
   box-sizing: border-box;
-  background: url('https://cdn.glitch.global/e7d904dc-3a74-4413-9bc4-72f0e1d9fa62/dark-mosaic.png?v=1722650442024');
   background-color: black;
   margin-top: 40px; /* cuz of the navigation tab thing */
   overflow-x: hidden; /* no horizontal */

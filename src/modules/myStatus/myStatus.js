@@ -1,37 +1,19 @@
 const MultiYearStatusLog = require('./MultiYearStatusLog.js');
 const { analyze, backIn } = require('./forecastStatus.js');
+const cached = require('../../routes/api/cached.js');
 const statusDoc = require('../../firebase/azyFirebase.js').statusDoc
 
-
-//
-
-let cachedValue = null;
-let cachedAnalysis = null;
-let lastFetched = 0;
-const CACHE_DURATION = 10 * 60 * 1000; // 10 minutes
-
-async function getStatusLog() {
-    const now = Date.now();
-    if (cachedValue && (now - lastFetched < CACHE_DURATION)) {
-        return cachedValue;
-    }
-
+const getStatusLog = cached('status', async () => {
     console.log('[Status Tracker] loading existing status');
-    const snapshot = await statusDoc.get();
-    const data = snapshot.data();
-
-    const log = MultiYearStatusLog.deserialize(data.log);
-    cachedValue = log;
-    cachedAnalysis = null;
-    lastFetched = now;
-
-    return log
-}
+    return MultiYearStatusLog.deserialize((await statusDoc.get()).data().log);
+}, 10 * 60 * 1000);
 
 // analyze walks every stored hour, so only redo it when the log reloads
+let analyzed = null; // { log, result }
 async function getAnalysis() {
     const log = await getStatusLog();
-    return cachedAnalysis ??= analyze(log);
+    if (analyzed?.log !== log) analyzed = { log, result: analyze(log) };
+    return analyzed.result;
 }
 
 //

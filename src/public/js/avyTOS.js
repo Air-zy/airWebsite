@@ -15,7 +15,7 @@ Effective Date: July 16, 2025
 
 1. Introduction
 
-Avy is a Discord chatbot created and operated by ${link("me", "me", "lightblue")}, operating for entertainment purposes. By using Avy, you agree to comply with these Terms of Service and our Privacy Policy.
+Avy is a Discord chatbot created and operated by ${link("me", "/home", "lightblue")}, operating for entertainment purposes. By using Avy, you agree to comply with these Terms of Service and our Privacy Policy.
 
 2. Nature of Avy
 
@@ -42,7 +42,7 @@ Avy is an AI-powered chatbot capable of fast conversation and generating AI-draw
 - Use Restrictions: You agree not to use Avy for any unlawful or prohibited activities. This includes but is not limited to activities that violate intellectual property rights, harass others, or distribute harmful content.
 
 Changes to Terms: We reserve the right to revise these Terms of Service at any time. By continuing to use Avy after any changes, you agree to be bound by the revised terms.
-If you have any questions or concerns about these Terms of Service, contacts are ${link("here", "contact", "lightblue")}
+If you have any questions or concerns about these Terms of Service, contacts are ${link("here", "/home", "lightblue")}
 `;
 
 textBox2.innerHTML = text;

@@ -10,8 +10,8 @@ url.searchParams.set('sslmode', 'verify-full');
 
 const sql = postgres(url.href, {
   max: 5,
-  idle_timeout: 10_000,
-  connect_timeout: 30_000,
+  idle_timeout: 10, // seconds, both
+  connect_timeout: 30,
   onnotice: () => {}, // otherwise every boot prints "already exists, skipping" per table
 });
 

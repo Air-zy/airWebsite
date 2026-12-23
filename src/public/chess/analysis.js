@@ -44,13 +44,15 @@ const engineMoves = () => mode === 'fight' && game.turn() !== side && !cur.child
 const ONE = ['suimate'];
 const want = () => engineMoves() || ONE.includes(el.engine.value) ? 1 : Math.min(el.multipv.value, game.moves().length);
 
+// chess.js keeps a fen's castling flags with the king or rook away from home, and then crashes on or offers that castle
+const legalCastling = g => { g._updateCastlingRights(); return g; };
 // a node is a position: the move that made it, its fen and the lines after it, children[0] is the main one
 function newRoot(fen) {
   const err = fenError(fen);
   if (err) throw new Error(err);
   resetReview();
   if (mode === 'fight') resetClock();
-  const g = new Chess(fen);
+  const g = legalCastling(new Chess(fen));
   root = { id: 0, fen: g.fen(), ply: (g.moveNumber() - 1) * 2 + (g.turn() === 'b'), children: [], shapes: [] };
   nodes = [root];
 }
@@ -70,6 +72,18 @@ function child(n, uci) {
 }
 
 const path = n => n.parent ? [...path(n.parent), n.uci] : [];
+// a fight is a draw once a position (pieces, side to move, castling, en passant) comes up a third time. counted off the
+// tree, chess.js only ever holds the one position
+function threefold(n) {
+  if (mode !== 'fight') return false;
+  const seen = {};
+  for (let p = n; p; p = p.parent) {
+    const k = p.fen.split(' ', 4).join(' ');
+    if ((seen[k] = (seen[k] ?? 0) + 1) === 3) return true;
+  }
+  return false;
+}
+const gameOver = n => new Chess(n.fen).isGameOver() || threefold(n);
 // n and its main continuation
 const walk = n => { const l = [n]; while (n.children[0]) l.push(n = n.children[0]); return l; };
 // move number before a move played from ply p: "12." for white, "12…" for black
@@ -311,7 +325,7 @@ function drawEval() {
   // a fight lost on time ends where it was lost
   const out = clock?.flag && mode === 'fight' && !cur.children.length && clock.flag;
   const end = game.isCheckmate() ? 'checkmate' : game.isStalemate() ? 'stalemate'
-    : game.isInsufficientMaterial() ? 'insufficient material' : game.isDraw() ? 'fifty moves' : out ? `${SIDE[out]} ran out of time` : '';
+    : game.isInsufficientMaterial() ? 'insufficient material' : threefold(cur) ? 'threefold repetition' : game.isDraw() ? 'fifty moves' : out ? `${SIDE[out]} ran out of time` : '';
   // your move in a fight without hints: nothing runs, the last eval stays up
   const quiet = !end && blind() && game.turn() === side, best = pvs[0];
   // verity's first fight move waits on its model, the size is the model's 3.4 MB and the engine's 1.8 MB wasm
@@ -474,17 +488,27 @@ const unkeep = () => { keeper?.terminate(); keeper = null; };
 
 // an engine's own options come from its reply to uci, so a new build's show up without touching the page. the page
 // sets MultiPV itself (the lines picker) and Hash goes with the worker each move anyway, so those two stay out. a
-// worker asks once per engine, with nothing set: the reply gives an option's current value as its default. avy: only
+// worker asks once per build of an engine and localStorage keeps the answer, since for the cynicals that's a second
+// 200 MB engine on every visit. it asks with nothing set: the reply gives an option's current value as its default. avy: only
 // spin options get a control, the engines have no other kind yet
 const OPTION = /^option name (.+?) type spin default (-?\d+) min (-?\d+) max (-?\d+)/, OWN = ['Hash', 'MultiPV'];
 const optionsOf = {};  // engine folder -> a promise of its options, [{ name, def, min, max }], null if it didn't load
 function options(engine) {
+  const key = 'chess.optlist.' + engine;
   return optionsOf[engine] ??= new Promise(done => {
+    try {
+      const kept = JSON.parse(localStorage[key]);
+      if (kept.build === BUILD[engine]) return done(kept.list);
+    } catch {}
     const w = spawn(engine, {}), list = [];
     w.onmessage = e => {
       const m = OPTION.exec(e.data);
       if (m && !OWN.includes(m[1])) list.push({ name: m[1], def: +m[2], min: +m[3], max: +m[4] });
-      if (e.data === 'uciok') { w.terminate(); done(list); }
+      if (e.data === 'uciok') {
+        w.terminate();
+        done(list);
+        try { localStorage[key] = JSON.stringify({ build: BUILD[engine], list }); } catch {}
+      }
     };
     w.onerror = () => { delete optionsOf[engine]; w.terminate(); done(null); };
     w.postMessage('uci');
@@ -556,7 +580,7 @@ function analyse() {
   drawEval();
   drawShapes();
   const plays = engineMoves();
-  if (edit || game.isGameOver() || !plays && (!el.on.checked || blind() && game.turn() === side)) return;
+  if (edit || gameOver(cur) || !plays && (!el.on.checked || blind() && game.turn() === side)) return;
   timer = setTimeout(function start(tries = 0) {
     if (plays && hunting()) return ask(cur);
     const n = cur, keep = plays && keeps(), engine = el.engine.value, lines = want(), b = booked(n);
@@ -1153,7 +1177,7 @@ function sound(n, back) {
   const m = new Chess(n.parent.fen).move(uciMove(n.uci));
   play(/[+#]/.test(m.san) ? 'move-check' : m.promotion ? 'promote' : /[kq]/.test(m.flags) ? 'castle' : m.captured ? 'capture'
     : mode === 'fight' && m.color !== side ? 'move-opponent' : 'move-self');
-  if (!back && new Chess(n.fen).isGameOver()) play('game-end');
+  if (!back && gameOver(n)) play('game-end');
 }
 
 // fight clocks (the fight bar's picker): minutes + seconds added a move. each side's time left in ms, the side whose
@@ -1180,7 +1204,7 @@ function clockMove(n, made) {
   if (!made) return;
   const mover = n.parent.ply % 2 ? 'b' : 'w';
   if (clock.on) clock[mover] += clock.inc;
-  clock.on = new Chess(n.fen).isGameOver() ? null : other(mover);
+  clock.on = gameOver(n) ? null : other(mover);
 }
 // redraws the clocks, a tenth of a second at a time while one runs, and calls it when one runs out
 function tick() {
@@ -1312,7 +1336,7 @@ const editFen = () => {
 // pawn that promoted
 function fenError(fen) {
   let f;
-  try { f = new Chess(fen).fen().split(' '); } catch (e) { return e.message.replace('Invalid FEN: ', ''); }
+  try { f = legalCastling(new Chess(fen)).fen().split(' '); } catch (e) { return e.message.replace('Invalid FEN: ', ''); }
   if (new Chess([f[0], f[1] === 'w' ? 'b' : 'w', f[2], '-', 0, 1].join(' ')).inCheck()) return 'the side not to move is in check';
   for (const c of 'wb') {
     const n = t => f[0].split(c === 'w' ? t.toUpperCase() : t).length - 1;
@@ -1496,7 +1520,12 @@ for (const s of [el.engine, el.multipv, el.level]) {
   s.onchange = () => {
     try { localStorage['chess.' + s.id] = s.value; } catch {}
     s.blur();
-    if (s === el.engine) { resetReview(); drawOpts(); }
+    if (s === el.engine) {
+      // the big ones are 80 to 90 MB each compiled, so only the picked one stays. cache storage still has the rest
+      for (const e of Object.keys(BIG)) if (e !== el.engine.value) { delete wasm[`/chess/engines/${e}/`]; loaded.delete(`/chess/engines/${e}/`); }
+      resetReview();
+      drawOpts();
+    }
     goto(cur);
   };
 }

@@ -28,87 +28,39 @@ async function idtoname(userId) {
     return remember(roUNameIDcache, String(userId), await response.json());
 }
 
-async function fetchUsersByIds(ids, opts = {}) {
-    if (!Array.isArray(ids)) throw new TypeError("ids must be an array");
-    // few short retries, open cloud takes over in seconds when roproxy throttles
-    const {
-        url = "https://users.roproxy.com/v1/users",
-        chunkSize = 200,
-        maxRetries = 2,
-        delayBetweenChunks = 1200
-    } = opts;
+const wait = ms => new Promise(r => setTimeout(r, ms));
 
-    const uniqueIds = Array.from(new Set(ids.map(n => Number(n)).filter(Number.isFinite)));
+// up to 200 users in one call. one retry only, open cloud takes over in seconds when roproxy throttles
+async function askRoproxy(userIds, retry = true) {
+    try {
+        const res = await fetch("https://users.roproxy.com/v1/users", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ userIds, excludeBannedUsers: false }),
+            signal: AbortSignal.timeout(8000)
+        });
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
+        return (await res.json()).data ?? [];
+    } catch (err) {
+        if (!retry) throw err;
+        await wait(600);
+        return askRoproxy(userIds, false);
+    }
+}
+
+// { id: user }, null for one nobody could find
+async function fetchUsersByIds(ids) {
     const out = Object.create(null);
-
-    // Prefill with cached data if available
     const toFetch = [];
-    for (const id of uniqueIds) {
-        const hit = roUNameIDcache.get(String(id));
-        if (hit) {
-            out[id] = hit;
-        } else {
-            out[id] = null;
-            toFetch.push(id);
-        }
-    }
-
-    function chunkArray(arr, size) {
-        const res = [];
-        for (let i = 0; i < arr.length; i += size) res.push(arr.slice(i, i + size));
-        return res;
-    }
-
-    function wait(ms) {
-        return new Promise(r => setTimeout(r, ms));
-    }
-
-    async function postChunk(chunk) {
-        let backoff = 600;
-        for (let attempt = 1; attempt <= maxRetries; attempt++) {
-            try {
-                const resp = await fetch(url, {
-                    method: "POST",
-                    headers: { "Content-Type": "application/json" },
-                    body: JSON.stringify({ userIds: chunk, excludeBannedUsers: false })
-                });
-
-                if (resp.ok) {
-                    const json = await resp.json();
-                    return Array.isArray(json) ? json : (json && json.data) ? json.data : [];
-                }
-
-                if (resp.status === 429 || (resp.status >= 500 && resp.status < 600)) {
-                    console.log(attempt, resp.status)
-                    if (attempt === maxRetries) throw new Error(`HTTP ${resp.status}`);
-                    await wait(backoff);
-                    backoff *= 2;
-                    continue;
-                }
-
-                throw new Error(`HTTP ${resp.status} ${resp.statusText}`);
-            } catch (err) {
-                if (attempt === maxRetries) throw err;
-                await wait(backoff);
-                backoff *= 2;
-            }
-        }
-        return [];
+    for (const id of new Set(ids.map(Number).filter(Number.isFinite))) {
+        out[id] = roUNameIDcache.get(String(id)) ?? null;
+        if (!out[id]) toFetch.push(id);
     }
 
     try {
-        const chunks = chunkArray(toFetch, chunkSize);
-        for (let i = 0; i < chunks.length; i++) {
-            const chunk = chunks[i];
-            const data = await postChunk(chunk);
-            for (const u of data) {
-                const uid = Number(u.id ?? u.userId ?? u.user_id);
-                if (Number.isFinite(uid)) {
-                    remember(roUNameIDcache, String(uid), u);
-                    out[uid] = u;
-                }
-            }
-            if (i < chunks.length - 1) await wait(delayBetweenChunks);
+        for (let i = 0; i < toFetch.length; i += 200) {
+            if (i) await wait(1200);
+            for (const u of await askRoproxy(toFetch.slice(i, i + 200))) out[u.id] = remember(roUNameIDcache, String(u.id), u);
         }
     } catch (err) {
         console.error('[names] roproxy batch failed:', err.message);

@@ -68,11 +68,12 @@ function togglePassword(btn, id) {
   btn.setAttribute('aria-label', showing ? 'show password' : 'hide password');
 }
 
-// only allow same origin paths. parsed, since a startsWith('/') check lets /\evil.com through
+// only allow same origin paths. parsed, since a startsWith('/') check lets /\evil.com through, and with one slash in
+// front, since /.//evil.com parses to the path //evil.com. google.js has the same check
 function safeNext() {
   try {
     var u = new URL(new URLSearchParams(location.search).get('next') || '/', location.origin);
-    if (u.origin === location.origin) return u.pathname + u.search + u.hash;
+    if (u.origin === location.origin) return u.pathname.replace(/^\/+/, '/') + u.search + u.hash;
   } catch (e) {}
   return '/';
 }

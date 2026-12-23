@@ -79,16 +79,9 @@ let weightingGrid;
 let weightingGridInvert;
 makeWeightingGrid()
 
-let zobristGridRed = new Array(cols);
-let zobristGridYellow = new Array(cols);
-for (let i = 0; i < cols; i++) {
-  zobristGridRed[i] = new Uint32Array(rows);
-  zobristGridYellow[i] = new Uint32Array(rows);
-  for (let j = 0; j < rows; j++) {
-    zobristGridRed[i][j] = getRandomUint32();
-    zobristGridYellow[i][j] = getRandomUint32();
-  }
-}
+let zobristGridRed;
+let zobristGridYellow;
+makeZobrist();
 console.log(weightingGrid, zobristGridRed, zobristGridYellow);
 
 let tokenGridHeights = [0, 0, 0, 0, 0, 0, 0];
@@ -134,6 +127,19 @@ function makeWeightingGrid() {
   });
 }
 
+function makeZobrist() {
+  zobristGridRed = new Array(cols);
+  zobristGridYellow = new Array(cols);
+  for (let i = 0; i < cols; i++) {
+    zobristGridRed[i] = new Uint32Array(rows);
+    zobristGridYellow[i] = new Uint32Array(rows);
+    for (let j = 0; j < rows; j++) {
+      zobristGridRed[i][j] = getRandomUint32();
+      zobristGridYellow[i][j] = getRandomUint32();
+    }
+  }
+}
+
 function resetGame() {
   if (parseInt(cols) && parseInt(cols) > 0 && parseInt(rows) && parseInt(rows) > 0) {
   } else {
@@ -156,37 +162,8 @@ function resetGame() {
     }
   }
   
-  const midRow = rows - 1;
-  const midCol = cols - 1;
-  weightingGrid = arrGrid.map((row, rowIndex) => {
-    return row.map((_, colIndex) => {
-      let rowValue = Math.abs(midCol - rowIndex * 2);
-      let colValue = Math.abs(midRow+1 - colIndex * 2);
-      if (colIndex == 0) {
-        colValue+=2;
-      }
-      return parseInt((rowValue*2 + colValue*2)**0.7);
-    });
-  });
-  const gridTotal = parseInt((rows*2 + cols*2)**0.5);
-  weightingGridInvert = arrGrid.map((row, rowIndex) => {
-    return row.map((_, colIndex) => {
-      let rowValue = Math.abs(midCol - rowIndex * 2);
-      let colValue = Math.abs(midRow*2 - colIndex * 2);
-      return Math.max((gridTotal - parseInt((rowValue*2 + colValue*2)**0.5))*2,1);
-    });
-  });
-  zobristGridRed = new Array(cols);
-  zobristGridYellow = new Array(cols);
-  for (let i = 0; i < cols; i++) {
-    zobristGridRed[i] = new Uint32Array(rows);
-    zobristGridYellow[i] = new Uint32Array(rows);
-    for (let j = 0; j < rows; j++) {
-      zobristGridRed[i][j] = getRandomUint32();
-      zobristGridYellow[i][j] = getRandomUint32();
-    }
-  }
-
+  makeWeightingGrid();
+  makeZobrist();
   tokenGrid = arrGrid;
   
   // generate midMoveOrderPreset
@@ -234,9 +211,8 @@ function flipTurns() {
   }
 }
 
-function checkWin(col, row) {
-  const oppTurn = 3 - turn;
-
+// whether oppTurn's token at col, row makes a line, by default the side that just moved
+function checkWin(col, row, oppTurn = 3 - turn) {
   // horizontal
   let horizontal = 1;
   for (let i = 1; i < connectIn; ++i) {
@@ -348,120 +324,6 @@ function checkWin(col, row) {
   return 0;
 }
 
-function checkWin2(col, row, oppTurn) {
-  // horizontal
-  let horizontal = 1;
-  for (let i = 1; i < connectIn; ++i) {
-    // right
-    if (tokenGrid[col + i] && tokenGrid[col + i][row] == oppTurn) {
-      ++horizontal;
-      if (horizontal == connectIn) {
-        return turn;
-      }
-    } else {
-      break;
-    }
-  }
-  for (let i = 1; i < connectIn; ++i) {
-    // left
-    if (tokenGrid[col - i] && tokenGrid[col - i][row] == oppTurn) {
-      ++horizontal;
-      if (horizontal == connectIn) {
-        return turn;
-      }
-    } else {
-      break;
-    }
-  }
-  
-  //vertical
-  if (tokenGridHeights[col] >= connectIn) {
-    // only do if possible duh
-    let vertical = 1;
-    for (let i = 1; i < connectIn; ++i) {
-      if (tokenGrid[col][row - i] == oppTurn) {
-        ++vertical;
-        if (vertical == connectIn) {
-          return turn;
-        }
-      } else {
-        break;
-      }
-    }
-  }
-
-  // diagonals
-
-  let diagLeft = 1;
-  for (let i = 1; i < connectIn; ++i) {
-    const coli = tokenGrid[col + i]
-    if (
-      coli &&
-      coli[row + i] &&
-      coli[row + i] == oppTurn
-    ) {
-      ++diagLeft;
-      if (diagLeft == connectIn) {
-        return turn;
-      }
-    } else {
-      break;
-    }
-  }
-  for (let i = 1; i < connectIn; ++i) {
-    const coli = tokenGrid[col - i]
-    if (
-      coli &&
-      coli[row - i] &&
-      coli[row - i] == oppTurn
-    ) {
-      ++diagLeft;
-      if (diagLeft == connectIn) {
-        return turn;
-      }
-    } else {
-      break;
-    }
-  }
-
-  // diagonals 2
-
-  let diagRight = 1;
-  for (let i = 1; i < connectIn; ++i) {
-    const coli = tokenGrid[col + i]
-    if (
-      coli &&
-      coli[row - i] &&
-      coli[row - i] == oppTurn
-    ) {
-      ++diagRight;
-      if (diagRight == connectIn) {
-        return turn;
-      }
-    } else {
-      break;
-    }
-  }
-  for (let i = 1; i < connectIn; ++i) {
-    const coli = tokenGrid[col - i]
-    if (
-      coli &&
-      coli[row + i] &&
-      coli[row + i] == oppTurn
-    ) {
-      ++diagRight;
-      if (diagRight == connectIn) {
-        return turn;
-      }
-    } else {
-      break;
-    }
-  }
-  
-  return 0;
-}
-
-
 function rawDrop(col) {
   if (gameState != 0) {
     return;
@@ -549,7 +411,6 @@ export {
   IntStack,
   getZobrist,
   checkWin,
-  checkWin2,
   weightingGrid,
   weightingGridInvert
 };

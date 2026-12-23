@@ -23,6 +23,14 @@ module.exports = async function sendDiscordWebhook(url, body, opts = {}) {
 
     if (res.ok) return res;
 
+    // auth, not found or out of tries -> throw. a 429 counts as a try too, discord can keep sending those for good
+    if ([401, 403, 404].includes(res.status) || attempt > maxRetries) {
+      const txt = await res.text().catch(() => '<no body>');
+      const err = new Error(`Discord webhook failed ${res.status}: ${txt}`);
+      err.status = res.status;
+      throw err;
+    }
+
     // rate limited -> respect retry_after / retry-after / x-ratelimit-reset-after
     if (res.status === 429) {
       // try JSON body retry_after first
@@ -43,22 +51,6 @@ module.exports = async function sendDiscordWebhook(url, body, opts = {}) {
       if (retryMs == null) retryMs = baseBackoffMs * 2 ** (attempt - 1);
       await sleep(retryMs + 50);
       continue;
-    }
-
-    // non-retriable auth / not found -> throw immediately
-    if ([401, 403, 404].includes(res.status)) {
-      const txt = await res.text().catch(() => '<no body>');
-      const err = new Error(`Discord webhook failed ${res.status}: ${txt}`);
-      err.status = res.status;
-      throw err;
-    }
-
-    // other errors: retry a few times then throw
-    if (attempt > maxRetries) {
-      const txt = await res.text().catch(() => '<no body>');
-      const err = new Error(`Discord webhook failed ${res.status}: ${txt}`);
-      err.status = res.status;
-      throw err;
     }
 
     await sleep(baseBackoffMs * 2 ** (attempt - 1));

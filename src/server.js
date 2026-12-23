@@ -30,19 +30,19 @@ app.use(require('./routes/middleware/reqLogger.js'));
 app.use(require('./routes/middleware/terminal.js').httpsUnlessTerminal);
 app.use(express.json());
 
-// brotli quality, by what is being sent. api answers, and pages before their .br is ready (precompressed, below), are
-// squeezed fresh on every request, so 5: the same cpu as the package default of 4 and about 6% smaller. the assets get 11, the smallest brotli makes (about 14% under
-// 4), only for the seconds before their .br is ready. no size floor for those, the small worker.js otherwise went out
-// as cloudflare's bigger gzip
+// api answers, and files before their .br is ready (precompressed, below), are squeezed fresh on every request, so
+// brotli 5: the same cpu as the package default of 4 and about 6% smaller. never 11 here, static answers before the rate
+// limit, so a file that got 11 on every request could take the server down. no size floor for the assets, the small
+// worker.js otherwise went out as cloudflare's bigger gzip
 const zlib = require('zlib');
 const compression = require('compression');
 const precompressed = require('./modules/precompress.js');
-const brotli = quality => ({ params: { [zlib.constants.BROTLI_PARAM_QUALITY]: quality } });
+const brotli = { params: { [zlib.constants.BROTLI_PARAM_QUALITY]: 5 } };
 // a file over precompress's BIG goes out as it is. squeezing cynical's 84 MB wasm on every download would cost far more
 // than the 10% it saves. static sets Content-Length before compression looks
 const notBig = (req, res) => !(Number(res.getHeader('Content-Length')) > precompressed.BIG) && compression.filter(req, res);
-const compressPage = compression({ threshold: 1024, brotli: brotli(5), filter: notBig });
-const compressAsset = compression({ threshold: 0, brotli: brotli(11), filter: notBig });
+const compressPage = compression({ threshold: 1024, brotli, filter: notBig });
+const compressAsset = compression({ threshold: 0, brotli, filter: notBig });
 app.use((req, res, next) => (/\.(js|css|svg|tsv)$/.test(req.path) ? compressAsset : compressPage)(req, res, next));
 
 app.use(require('./routes/middleware/cookieParser.js'));

@@ -123,6 +123,9 @@
       });
     }
 
+    // whoever asked for a page picks its path and user agent, so nothing from the log goes in as html
+    const esc = s => String(s ?? '').replace(/[&<>"']/g, c => '&#' + c.charCodeAt(0) + ';');
+
     function computeAgo(timestamp) {
       const then = new Date(timestamp);
       const now = new Date();
@@ -157,13 +160,13 @@
 
       tbody.innerHTML = rows.map(r => `
         <tr>
-          <td style="background: ${getColor(r.ip)}; color: #000">${r.ip}</td>
-          <td>${r.userAgent}</td>
-          <td>${r.time}</td>
-          <td>${r.method}</td>
-          <td>${r.path}</td>
+          <td style="background: ${getColor(r.ip)}; color: #000">${esc(r.ip)}</td>
+          <td>${esc(r.userAgent)}</td>
+          <td>${esc(r.time)}</td>
+          <td>${esc(r.method)}</td>
+          <td>${esc(r.path)}</td>
           <td>${r.status}</td>
-          <td>${r.duration}</td>
+          <td>${esc(r.duration)}</td>
           <td>${computeAgo(r.time)}</td>
         </tr>
       `).join('');

@@ -6,7 +6,10 @@ const envDecrypt = require('../../FallbackEncryption/envDecrypt.js');
 const SECRET = envDecrypt(process.env.airKey, process.env.sessionSecret);
 
 const NAME = 'airzy_session';
-const MAX_AGE = 7 * 24 * 60 * 60 * 1000;
+const DAY = 24 * 60 * 60 * 1000;
+const MAX_AGE = 7 * DAY;
+// renewing stops this long after the login, so a stolen cookie can't be kept alive forever
+const MAX_SESSION = 30 * DAY;
 
 function sign(data) {
   return crypto.createHmac('sha256', SECRET).update(data).digest('base64url');
@@ -38,13 +41,13 @@ function readToken(token) {
   return data;
 }
 
-function setAuthCookie(req, res, uid) {
-  const expiresAt = Date.now() + MAX_AGE;
-  res.cookie(NAME, makeToken(`${uid}.${expiresAt}`), {
+function setAuthCookie(req, res, uid, loginAt = Date.now()) {
+  const maxAge = Math.min(MAX_AGE, loginAt + MAX_SESSION - Date.now());
+  res.cookie(NAME, makeToken(`${uid}.${loginAt}.${Date.now() + maxAge}`), {
     httpOnly: true,
     secure: req.secure, // https in prod via trust proxy, off on localhost
     sameSite: 'Lax',
-    maxAge: MAX_AGE
+    maxAge
   });
 }
 
@@ -55,10 +58,12 @@ function clearAuthCookie(req, res) {
 function attachUser(req, res, next) {
   const data = readToken(req.cookies?.[NAME]);
   if (data) {
-    const [uid, expiresAt] = data.split('.');
-    req.user = { uid: Number(uid), expiresAt: Number(expiresAt) };
-    // slide the window so active users dont get logged out on a fixed schedule
-    if (req.user.expiresAt - Date.now() < MAX_AGE / 2) setAuthCookie(req, res, req.user.uid);
+    // a cookie from before loginAt was in it is just uid.expiresAt, its 30 days start when it's next renewed
+    const parts = data.split('.').map(Number);
+    const uid = parts[0], expiresAt = parts.at(-1), loginAt = parts.length > 2 ? parts[1] : Date.now();
+    req.user = { uid, expiresAt };
+    // slide the window so active users dont get logged out every week, until the login is MAX_SESSION old
+    if (expiresAt - Date.now() < MAX_AGE / 2 && expiresAt < loginAt + MAX_SESSION) setAuthCookie(req, res, uid, loginAt);
   } else {
     req.user = null;
   }
@@ -96,6 +101,23 @@ if (require.main === module) {
   a.strictEqual(readToken('garbage'), null);
   a.strictEqual(readToken(''), null);
   a.strictEqual(readToken(undefined), null);
+
+  // what attachUser makes of a cookie: the user, and the renewed cookie when there is one
+  const visit = data => {
+    let renewed = null;
+    const req = { cookies: { [NAME]: makeToken(data) } };
+    attachUser(req, { cookie: (name, token, opts) => { renewed = { data: readToken(token), maxAge: opts.maxAge }; } }, () => {});
+    return { user: req.user, renewed };
+  };
+  const now = Date.now(), near = (x, y) => Math.abs(x - y) < 5000;
+  a.strictEqual(visit(`7.${now - DAY}.${now + 6 * DAY}`).renewed, null, 'fresh, left alone');
+  const slid = visit(`7.${now - 5 * DAY}.${now + 2 * DAY}`);
+  a.strictEqual(slid.user.uid, 7);
+  a.ok(slid.renewed.data.startsWith(`7.${now - 5 * DAY}.`) && near(slid.renewed.maxAge, MAX_AGE), 'renewed for a week, the login time kept');
+  a.ok(near(visit(`7.${now - 28 * DAY}.${now + DAY}`).renewed.maxAge, 2 * DAY), 'never past 30 days from the login');
+  const end = visit(`7.${now - 29 * DAY}.${now + DAY}`);
+  a.ok(end.user.uid === 7 && !end.renewed, 'at the end it still works but is not renewed');
+  a.ok(near(Number(visit(`7.${now + DAY}`).renewed.data.split('.')[1]), now), 'an old cookie starts its 30 days now');
 
   console.log('auth ok');
   process.exit(0);

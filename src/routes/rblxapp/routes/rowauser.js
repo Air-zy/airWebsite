@@ -21,7 +21,7 @@ module.exports = async (req, res, next) => {
   let loss = '0', wins = '0';
   let displayName = id;
 
-  // the same calls /api/rowa/:id and /api/roblox-user/:id make, without a round trip back into this server.
+  // asked right here, without a round trip back into this server.
   // the save only has the fight log a rating is solved from, the number itself comes off the board. a ranked
   // player's save is the board's cached copy
   const [rowaRes, robloxRes, thumbRes] = await Promise.allSettled([playerSave(id), idtoname(id), getThumb(id)]);

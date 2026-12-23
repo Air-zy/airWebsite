@@ -1,13 +1,14 @@
-// a firestore doc read at most every 30s, one read at a time. a failed read serves the last good copy, only a first
-// read that fails throws. get.set(value) swaps in what a save just wrote. the projects and the friends use it
-module.exports = (name, read) => {
+// something slow read at most every ttl (30s unless told), one read at a time. a failed read serves the last good copy
+// and tries again in 30s, only a first read that fails throws. get.set(value) swaps in what a save just wrote
+const RETRY = 30 * 1000;
+module.exports = (name, read, ttl = RETRY) => {
   let data = null;
   let fetchedAt = 0;
   let reading = null;
   let saves = 0; // a read that was out when a save landed may hold the copy from before it, so it's dropped
 
   async function get() {
-    if (!data || Date.now() - fetchedAt > 30 * 1000) {
+    if (!data || Date.now() - fetchedAt > ttl) {
       const savesAtStart = saves;
       reading ??= read()
         .then(d => {
@@ -17,6 +18,7 @@ module.exports = (name, read) => {
         })
         .catch(err => {
           if (!data) throw err;
+          fetchedAt = Date.now() - ttl + RETRY;
           console.error(`[${name}] read failed, serving the last copy:`, err.message);
         })
         .finally(() => { reading = null; });
@@ -58,6 +60,17 @@ if (require.main === module) {
     down = true;
     a.deepStrictEqual(await get(), { n: 'saved' }, 'a failed read serves the last copy');
     a.strictEqual(reads, 2);
+    await get();
+    a.strictEqual(reads, 2, 'and waits before trying again');
+    Date.now = now;
+
+    let long = 0;
+    const slowly = module.exports('test', async () => ++long, 3600e3);
+    await slowly();
+    Date.now = () => now() + 59 * 60e3;
+    a.strictEqual(await slowly(), 1, 'an hour long ttl holds for the hour');
+    Date.now = () => now() + 61 * 60e3;
+    a.strictEqual(await slowly(), 2);
     Date.now = now;
 
     let release;

@@ -3,6 +3,8 @@ const { ipLookup } = require('./ipLookup.js');
 const Address = require('./adress.js');
 
 const addressMap = new Map();
+// about 4 new visitors a day, so years away (1,950 in december 2026). past it new ones aren't kept, the old ones still are
+const MAX_ADDRESSES = 5000;
 let addressesLoaded = false;
 
 // never rejects, a failed load tries again in a minute. until one works updateAddress saves nothing, so an empty list
@@ -34,6 +36,7 @@ async function updateAddress(ip, userAgent, referer, req) {
 
   let addr = addressMap.get(ip);
   if (!addr) {
+    if (addressMap.size >= MAX_ADDRESSES) return console.warn('[ADDRESS] full at', MAX_ADDRESSES, 'so a new visitor was not kept');
     addr = new Address(ip);
     addressMap.set(ip, addr);
   }
@@ -44,11 +47,7 @@ async function updateAddress(ip, userAgent, referer, req) {
   const lookupData = known ? { city: addr.city, region: addr.region, ISP: addr.isp } : await ipLookup(ip);
   addr.touch(userAgent, lookupData, referer);
 
-  const plain = {};
-  for (const [key, addressInstance] of addressMap.entries()) {
-    plain[key] = addressInstance.toJSON();
-  }
-  await firedbAdressesSave(plain);
+  await firedbAdressesSave(addressMap);
 }
 
 module.exports = {

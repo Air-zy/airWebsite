@@ -343,7 +343,8 @@ function reDropToken() {
 }
 
 async function mainAI() {
-  if (miniMaxIsProccesing == true) {
+  // a full board is a draw. with no move left, this and dropToken called each other forever
+  if (miniMaxIsProccesing == true || !genValidDrops().length) {
     return;
   }
   
@@ -564,6 +565,10 @@ function heightChange(event) {
   } else {
     return;
   }
+  if (miniMaxIsProccesing) { // the grid can't be reset under a thinking ai
+    event.target.value = rows;
+    return;
+  }
   console.log("New height:", event.target.value);
   setRow(clamp(parseInt(event.target.value), 1, 20));
   createGrid();
@@ -572,6 +577,10 @@ function heightChange(event) {
 function widthChange(event) {
   if (parseInt(event.target.value)) {
   } else {
+    return;
+  }
+  if (miniMaxIsProccesing) { // the grid can't be reset under a thinking ai
+    event.target.value = cols;
     return;
   }
   console.log("New width:", event.target.value);

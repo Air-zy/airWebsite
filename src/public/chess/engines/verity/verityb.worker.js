@@ -32,6 +32,10 @@ importScripts('rules.js', 'verityb.js');
     importScripts('../chess.js');  // the site's shared glue (engines/chess.js), it still finds chess.wasm in this folder
   }
 
+  // a failed download of the wasm rejects with nobody listening, thrown again it reaches the page's onerror (as in the
+  // site's engine.worker.js)
+  self.onunhandledrejection = e => setTimeout(() => { throw e.reason; });
+
   self.onmessage = e => {
     if (e.data instanceof WebAssembly.Module) return started || start(e.data);
     if (v) return v.send(String(e.data));

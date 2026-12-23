@@ -16,11 +16,12 @@ function redirectUri(req) {
   return `${req.protocol}://${req.get('host')}/auth/google/callback`;
 }
 
-// same origin paths only. parsing it catches /\evil.com and friends that a startsWith check lets through
+// same origin paths only. parsing it catches /\evil.com and friends that a startsWith check lets through. /.//evil.com
+// parses to our host with the path //evil.com, which a browser reads as another site, so one slash is all it keeps
 function safePath(next) {
   try {
     const u = new URL(next, 'http://x');
-    if (u.host === 'x') return u.pathname + u.search + u.hash;
+    if (u.host === 'x') return u.pathname.replace(/^\/+/, '/') + u.search + u.hash;
   } catch {}
   return '/';
 }
@@ -106,6 +107,9 @@ if (require.main === module) {
   a.strictEqual(safePath('/'), '/');
   a.strictEqual(safePath('//evil.com'), '/');
   a.strictEqual(safePath('/\\evil.com'), '/');
+  a.strictEqual(safePath('/.//evil.com'), '/evil.com');
+  a.strictEqual(safePath('/x/..//evil.com'), '/evil.com');
+  a.strictEqual(safePath('/.\\/evil.com'), '/evil.com');
   a.strictEqual(safePath('/\t/evil.com'), '/');
   a.strictEqual(safePath('https://evil.com/x'), '/');
   a.strictEqual(safePath('javascript:alert(1)'), '/');

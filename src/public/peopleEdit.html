@@ -136,7 +136,7 @@
   <div id="main">
     <div id="bar">
       <h1>Edit Friends</h1>
-      <button id="save" class="save" type="button">Save</button>
+      <button id="save" class="save" type="button" disabled>Save</button>
       <span id="dirty" hidden>unsaved changes</span>
       <span id="status" aria-live="polite"></span>
     </div>
@@ -618,6 +618,7 @@
       saveBtn.addEventListener('click', save);
       try {
         await load();
+        saveBtn.disabled = false; // not before, saving an empty page would wipe the list
       } catch (err) {
         console.error(err);
         say("couldn't load the list, try refreshing");

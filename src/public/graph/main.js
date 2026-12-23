@@ -174,68 +174,6 @@ function renderGraph() {
 renderGraph();
 
 // ----- NEW: send button logic -----
-const sendBtn = document.getElementById("sendBtn");
-const statusEl = document.getElementById("status");
-
-function showStatus(text, timeout = 3000) {
-    statusEl.textContent = text;
-    statusEl.style.display = "block";
-    if (timeout) {
-        setTimeout(() => statusEl.style.display = "none", timeout);
-    }
-}
-
-async function sendSkillTree() {
-    try {
-        sendBtn.disabled = true;
-        sendBtn.textContent = "Sending...";
-
-        const normalizedLinks = normalizeLinksArray(links);
-
-        const serializedNodes = nodes.map(n => ({
-            id: n.id,
-            title: n.title
-        }));
-
-        const payload = {
-            nodes: serializedNodes,
-            links: normalizedLinks,
-        };
-
-        console.log("payload:", payload)
-
-        const resp = await fetch("/api/sendSkillTree", {
-            method: "POST",
-            headers: {
-                "Content-Type": "application/json"
-            },
-            body: JSON.stringify(payload)
-        });
-
-        if (!resp.ok) {
-            const text = await resp.text();
-            console.error("Send failed:", resp.status, text);
-            showStatus("Send failed: " + resp.status, 5000);
-        } else {
-            let data;
-            try { data = await resp.json(); } catch (e) { data = null; }
-            console.log("Send successful", data);
-            showStatus("Skill tree sent ✓", 2500);
-        }
-    } catch (err) {
-        console.error("Error sending skill tree:", err);
-        showStatus("Error sending skill tree", 5000);
-    } finally {
-        sendBtn.disabled = false;
-        sendBtn.textContent = "Send Skill Tree";
-    }
-}
-
-sendBtn.addEventListener("click", (e) => {
-    e.stopPropagation();
-    sendSkillTree();
-});
-
 function showContextMenu(x, y, node) {
     contextMenu.style("left", x + "px")
         .style("top", y + "px")

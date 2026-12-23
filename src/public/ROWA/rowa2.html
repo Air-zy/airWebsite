@@ -1858,24 +1858,28 @@
     if (e.key === 'Escape') finderResults.hidden = true;
   });
 
-  await load();
+  // in a function, the boot minify runs terser and it cant parse a top level await
+  async function main() {
+    await load();
 
-  const params = new URLSearchParams(location.search);
-  // /rowa2?id=123 opens straight to that profile, so a link can be shared
-  const linked = byId.get(params.get('id'));
+    const params = new URLSearchParams(location.search);
+    // /rowa2?id=123 opens straight to that profile, so a link can be shared
+    const linked = byId.get(params.get('id'));
 
-  if (linked) {
-    await namesReady;           // otherwise the title says the raw id for a moment
-    openPlayerModal(linked);
+    if (linked) {
+      await namesReady;           // otherwise the title says the raw id for a moment
+      openPlayerModal(linked);
+    }
+
+    // /rowa2?vs=123,456 opens with those two side by side
+    const wantVs = (params.get('vs') || '').split(',').map(id => byId.get(id)).filter(Boolean);
+    if (wantVs.length === 2 && wantVs[0] !== wantVs[1]) {
+      vsPair = wantVs;
+      renderVersus();
+      if (!linked) document.getElementById('versus').scrollIntoView();
+    }
   }
-
-  // /rowa2?vs=123,456 opens with those two side by side
-  const wantVs = (params.get('vs') || '').split(',').map(id => byId.get(id)).filter(Boolean);
-  if (wantVs.length === 2 && wantVs[0] !== wantVs[1]) {
-    vsPair = wantVs;
-    renderVersus();
-    if (!linked) document.getElementById('versus').scrollIntoView();
-  }
+  main();
 </script>
 </body>
 </html>

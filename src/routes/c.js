@@ -1,4 +1,4 @@
-const { getIP, referLookup } = require('./ip_utils.js');
+const { getIP } = require('./ip_utils.js');
 const { getAddress, updateAddress } = require('./classes/addressRegistry/addressManager.js')
 
 module.exports = (req, res) => {
@@ -12,7 +12,8 @@ module.exports = (req, res) => {
   reqUserAgent = reqUserAgent.replace("Safari", "Sfri");
   
   const preUserAgent = req.body?.a + ' ' + reqUserAgent // express 5 leaves body undefined when none came
-  const referrer = referLookup(ipDecimal, req);
+  // cut like the user agent. every visitor shares one 1 MB firestore doc, and 100 made up 12 KB referers filled it
+  const referrer = req.get('referer')?.slice(0, 300);
   const userAgent = preUserAgent.slice(0, 1000);
 
   console.log("c", ipDecimal)

@@ -83,6 +83,8 @@ function clean(input) {
   if (!input || typeof input !== 'object') throw bad('send { groups, people }');
   const groups = cleanGroups(input.groups);
   if (!Array.isArray(input.people) || input.people.length > 100) throw bad('people has to be a list of up to 100 friends');
+  // an editor that never got the list sends nobody, and saving that would wipe it
+  if (!input.people.length) throw bad('nobody in the list, so it was not saved');
   return { groups, people: input.people.map((p, i) => cleanPerson(p, i, groups)) };
 }
 
@@ -104,6 +106,7 @@ if (require.main === module) {
   no({ groups: [{ name: 'a' }, { name: 'a', note: 'b' }], people: [] }, /two groups called a/);
   no({ groups: [{ name: '' }], people: [] }, /group 1 needs a name/);
   no({ groups: ['SAIT'], people: [] }, /group 1 isn't an object/);
+  no({ groups: [], people: [] }, /nobody in the list/);
   no({ groups: [{ name: 'a', note: 'x'.repeat(81) }], people: [] }, /note is up to 80/);
   no({ groups: [], people: [{ name: 'k', groups: ['SAIT'] }] }, /no group called SAIT/);
   no({ groups: [], people: [{ name: 'k', links: ['javascript:alert(1)'] }] }, /isn't an http/);

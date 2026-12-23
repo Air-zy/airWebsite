@@ -64,10 +64,10 @@ Every route lives in a `Router()`. `server.js` only mounts them, it declares non
 Sessions are a stateless signed cookie, no server side state:
 
 ```
-airzy_session = <uid>.<expiresAt>.<hmac-sha256 of the above>
+airzy_session = <uid>.<loginAt>.<expiresAt>.<hmac-sha256 of the above>
 ```
 
-Signed with `sessionSecret`, checked with `timingSafeEqual`, `httpOnly` + `sameSite=Lax`. Seven day window that slides when you show up past the halfway mark. Survives redeploys and costs no db read to verify.
+Signed with `sessionSecret`, checked with `timingSafeEqual`, `httpOnly` + `sameSite=Lax`. Seven day window that slides when you show up past the halfway mark, up to 30 days from the login. Survives redeploys and costs no db read to verify.
 
 Two ways in, a username and password, or continue with google. No email anywhere, so there is no password reset.
 A forgotten password on a password account is fixed by hand in the firestore console.

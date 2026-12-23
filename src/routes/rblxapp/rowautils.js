@@ -63,12 +63,13 @@ async function getThumb(userid) {
 // raw asset bytes by id (models, meshes, images). keeps the promise so parallel asks share
 // one download, and drops the oldest past the cap so big meshes cant pile up in memory
 const ASSET_CACHE_MAX = 64 * 1024 * 1024;
-const assetCache = new Map();
+const assetCache = new Map(); // id -> { job, size }, size is 0 until it's here
 let assetBytes = 0;
 
 function getAsset(id) {
-    if (assetCache.has(id)) return assetCache.get(id);
-    const job = (async () => {
+    if (assetCache.has(id)) return assetCache.get(id).job;
+    const entry = { size: 0 };
+    entry.job = (async () => {
         if (!assetKey) throw new Error('no asset key');
         const meta = await fetch(`https://apis.roblox.com/asset-delivery-api/v1/assetId/${id}`, {
             headers: { 'x-api-key': assetKey },
@@ -81,18 +82,20 @@ function getAsset(id) {
         if (!file.ok) throw new Error(`asset ${id} cdn ${file.status}`);
         const buf = Buffer.from(await file.arrayBuffer());
 
-        assetBytes += buf.length;
+        // only ones that are here can go. waiting on one still downloading, while it waited on this one, hung both
+        entry.size = buf.length;
+        assetBytes += entry.size;
         for (const [k, v] of assetCache) {
             if (assetBytes <= ASSET_CACHE_MAX) break;
-            if (v === job) continue;
+            if (v === entry || !v.size) continue;
             assetCache.delete(k);
-            assetBytes -= (await v.catch(() => Buffer.alloc(0))).length;
+            assetBytes -= v.size;
         }
         return buf;
     })();
-    assetCache.set(id, job);
-    job.catch(() => assetCache.delete(id));
-    return job;
+    assetCache.set(id, entry);
+    entry.job.catch(() => assetCache.delete(id));
+    return entry.job;
 }
 
 // text going into html or svg, quotes included so it's safe in an attribute too

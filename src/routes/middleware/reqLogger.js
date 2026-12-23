@@ -7,6 +7,9 @@ const logStream = fs.createWriteStream(
   { flags: 'a' }
 );
 
+// without a listener a failed write (a full disk) stops node
+logStream.on('error', err => console.error('[log]', err.message));
+
 const { getIP } = require('../ip_utils.js');
 
 module.exports = (req, res, next) => {
@@ -18,10 +21,10 @@ module.exports = (req, res, next) => {
           getIP(req),
           new Date().toISOString(),
           req.method,
-          req.originalUrl,
+          req.originalUrl.slice(0, 500),
           res.statusCode,
           `${duration}ms`,
-          req.headers['user-agent']
+          req.headers['user-agent']?.slice(0, 500)
       ].join(' ') + '\n';
 
       //process.stdout.write(line);

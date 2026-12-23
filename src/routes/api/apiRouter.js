@@ -14,7 +14,6 @@ router.use('/notes', require('./notes.js'));
 // the my friends list, from firestore. peopleEdit.html changes it
 router.use('/people', require('./people/router.js'));
 
-router.get('/roblox-user/:userId', require('../rblxapp/routes/userlookup.js'));
 router.post('/roblox-users', require('../rblxapp/routes/usersLookup.js'));
 router.get('/roblox-thumb/:userId', require('../rblxapp/routes/thumbLookup.js'));
 router.get('/roblox-avatars', require('../rblxapp/routes/avatarLookup.js'));
@@ -29,7 +28,6 @@ const animeBlob = require('./anime3/blob.js');
 router.get('/anime3/data',         animeBlob(() => 'anime')                );
 router.get('/anime3/coords',       animeBlob(req => req.query.v === '2' ? 'animeCoords2' : 'animeCoords'));
 
-router.get('/rblx',                require('./api_rblx.js')                );
 // the live roblox numbers in how i started on the home page
 router.get('/roblox-stats',        require('./api_robloxStats.js')         );
 // visitor ips and user agents, owner only

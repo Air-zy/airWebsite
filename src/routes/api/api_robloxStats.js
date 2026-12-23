@@ -1,6 +1,7 @@
 // the live roblox numbers in "how i started" on the home page and all over /roblox: my public games, their visits, the
 // visits of the group games i helped with, and how many games i made each year. the browser cant ask roblox itself (no
 // cors), and roblox gets asked at most every 6 hours
+const cached = require('./cached.js');
 const UID = 498605109; // Airzy_Az
 // only groups i actually built in (Statical Productions, ROWA development). a member of a big studio didnt make its
 // games, counting those would oversell
@@ -45,7 +46,7 @@ function pick(visitsOf, ids = '') {
 }
 
 async function load() {
-  // ponytail: games.roblox.com straight from the server, like api_rblx.js. if the host ever gets throttled,
+  // ponytail: games.roblox.com straight from the server. if the host ever gets throttled,
   // games.roproxy.com takes the same paths
   const mine = await pages(`https://games.roblox.com/v2/users/${UID}/games?accessFilter=Public&limit=50`);
   const groupGames = [];
@@ -53,15 +54,12 @@ async function load() {
   return summarize(mine, groupGames);
 }
 
-// the promise is the cache, so ten visitors at once still ask roblox once
-let cache = null;
+const get = cached('roblox stats', load, HOURS * 3600e3);
 module.exports = async (req, res) => {
-  if (!cache || Date.now() - cache.at > HOURS * 3600e3) cache = { at: Date.now(), data: load() };
   try {
-    const { stats, visitsOf } = await cache.data;
+    const { stats, visitsOf } = await get();
     res.json(req.query.ids ? { ...stats, of: pick(visitsOf, req.query.ids) } : stats);
   } catch (err) {
-    cache = null; // the next visitor tries roblox again
     console.warn('[roblox stats]', err.message);
     res.status(502).send('roblox did not answer');
   }

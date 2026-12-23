@@ -215,46 +215,20 @@ let journalPassword = ""; // for encrypting journal
 
 
 function deleteCategory(elm, i) {
-  let entriesToDelete = [];
-  for (let name in journal.entries) {
-    const entry = journal.entries[name];
-    if (entry.category === i) {
-      entriesToDelete.push(name);
-    }
+  const inside = Object.keys(journal.entries).filter(name => journal.entries[name].category === i);
+  if (inside.length && !confirm(`delete ${inside.length} entries inside \`${journal.categories[i].topic}?\``)) {
+    return loadJournal();
   }
-
-  if (entriesToDelete.length == 0) {
-    journal.categories.splice(0, 1);
-    for (let name in journal.entries) { // move over
-      console.log("r",name)
-      const entry = journal.entries[name]
-      if (entry.category > i) {
-        journal.entries[name].category = entry.category-1
-      }
-    }
-    loadJournal();
-  } else {
-    const confirmV = confirm(`delete ${entriesToDelete.length} entries inside \`${journal.categories[i].topic}?\``);
-    if (confirmV) {
-      entriesToDelete.forEach((name) => {
-        delete journal.entries[name];
-      })
-      for (let name in journal.entries) { // move over
-        console.log("r",name)
-        const entry = journal.entries[name]
-        if (entry.category > i) {
-          journal.entries[name].category = entry.category-1
-        }
-      }
-      journal.categories.splice(0, 1);
-    }
-    loadJournal();
-  }
+  for (const name of inside) delete journal.entries[name];
+  journal.categories.splice(i, 1);
+  for (const entry of Object.values(journal.entries)) if (entry.category > i) entry.category -= 1; // move over
+  loadJournal();
 }
 
 function newEntry(elm, i) {
   let entryClone = Object.assign({}, entryTemplate); // new copy
   let entryKey = "???"
+  while (Object.hasOwn(journal.entries, entryKey)) entryKey += "?" // an unnamed one doesn't replace the last unnamed one
   entryClone.date = getTimeSt();
   entryClone.category = i;
   
@@ -272,8 +246,8 @@ function newEntry(elm, i) {
       const string = String(input.value);
       const newString = string.length > 32 ? string.substring(0, 32) : string;
       
-      if (journal.entries[entryKey]) {
-        input.placeholder = "name a"
+      if (Object.hasOwn(journal.entries, newString)) {
+        input.placeholder = "name taken"
         input.value = ""
         return;
       }
@@ -446,6 +420,20 @@ function editPanelClose() {
   editingEntry = undefined;
 }
 
+// an entry's html without anything that could run, a journal file can come from anyone. parsed in its own document,
+// where nothing loads or runs
+function safeHtml(html) {
+  const doc = new DOMParser().parseFromString(html, "text/html");
+  doc.querySelectorAll("script, style, link, meta, base, iframe, frame, object, embed, form, svg, math, template, noscript").forEach(e => e.remove());
+  for (const e of doc.body.querySelectorAll("*")) {
+    for (const { name, value } of [...e.attributes]) {
+      const url = /^(href|src|srcset|action|formaction|background|poster|data)$/i.test(name);
+      if (/^on|^srcdoc$/i.test(name) || (url && !/^\s*(https?:|mailto:|data:image\/|\/|#)/i.test(value))) e.removeAttribute(name);
+    }
+  }
+  return doc.body.innerHTML;
+}
+
 function entryPanel(key) {
   if (editingEntry != key) {
     const panel = document.getElementById("editPanel");
@@ -454,7 +442,7 @@ function entryPanel(key) {
     
     const entry = journal.entries[editingEntry]
     const cmHolder = document.querySelector('.cm-holder');
-    cmHolder.innerHTML = entry.value;
+    cmHolder.innerHTML = safeHtml(entry.value);
     if (cmHolder.innerHTML.trim() == "") {
       cmHolder.innerHTML = ""
     }
@@ -658,7 +646,10 @@ document.addEventListener("DOMContentLoaded", function () {
         loadJournal();
       }
     } else {
-      if (newKey != oldKey) {
+      if (newKey != oldKey && Object.hasOwn(journal.entries, newKey)) {
+        alert(`there's already an entry called ${newKey}`);
+        editPanelTitle.value = oldKey;
+      } else if (newKey != oldKey) {
         journal.entries[newKey] = journal.entries[oldKey];
         delete journal.entries[oldKey];
 
@@ -816,7 +807,7 @@ function navButton(elm, id) {
     dropdownSize = 90;
   } else if (id == 2) {
     dropdownElement.appendChild(newDButton("save", "save(this)"));
-    dropdownElement.appendChild(newDButton("save as", "saveAs(this)"));
+    dropdownElement.appendChild(newDButton("save as", "exportJournal(this, 1)"));
   } else if (id == 3) {
     dropdownElement.appendChild(newDButton("from file", "loadFile(this)"));
   } else if (id == 4) {
@@ -883,30 +874,6 @@ function newJournal() {
 
 function save() {
   localStorage.setItem('myJournal', JSON.stringify(journal));
-  clearDropDown();
-}
-
-async function saveAs() {
-  const fileHandle = await window.showSaveFilePicker({
-    types: [
-      {
-        description: "Text and Enc Files",
-        accept: {
-          "text/plain": [".txt"],
-          "application/octet-stream": [".enc"],
-        },
-      },
-    ],
-  });
-
-  // writable stream to handle file stuff
-  const writableStream = await fileHandle.createWritable();
-
-  const data = JSON.stringify(journal, null, 2);
-
-  await writableStream.write(data);
-  await writableStream.close();
-
   clearDropDown();
 }
 

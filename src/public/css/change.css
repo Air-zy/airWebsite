@@ -35,6 +35,8 @@ body {
 }
 
 #delims {
+  display: flex;
+  flex-direction: column;
   height: 50%;
   width: 30%;
   margin-left: 4%;

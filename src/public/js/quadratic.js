@@ -135,8 +135,6 @@ document.addEventListener("DOMContentLoaded", function () {
   coefficients = document.getElementById("coefficients");
   const inputs = document.querySelectorAll('input[type="text"]');
   
-  renderQuadraticFormula();
-  
   inputs.forEach(function (input) {
     adjustWidth(input);
     input.addEventListener("input", function () {
@@ -144,4 +142,6 @@ document.addEventListener("DOMContentLoaded", function () {
     });
     input.addEventListener("blur", handleBlur);
   });
+
+  renderQuadraticFormula(); // last, it needs mathjax and the boxes don't
 });
