@@ -3,7 +3,7 @@
 // server squeeze them again: the chess openings (437 KB at quality 11) took 10s live. it caches no pages either, and
 // those are fixed once the minify has filled their tokens. all at 11, brotli's smallest, smallest first so the text is
 // ready within seconds of boot. until a file's .br is written the compression middleware in server.js squeezes it on the fly.
-// a file over BIG is sent as it is, here and in that middleware. cynical's 84 MB wasm only shrinks to 90%, and squeezing
+// a file over BIG is sent as it is, here and in that middleware. cynical's wasm, 84 MB then, only shrank to 90%, and squeezing
 // it was most of the boot: the memory peak went from 361 MB of the box's 512 to 193 without it, and ~85 MB less stays after
 const fs = require('fs/promises');
 const path = require('path');

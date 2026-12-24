@@ -400,9 +400,9 @@ async function download(dir) {
     .catch(() => {});
   return res;
 }
-// what the panel says while an engine too big to come in at once downloads: cynical's wasm carries its two human nets
+// what the panel says while an engine too big to come in at once downloads: cynical's wasm carries its human nets
 const nets = mb => `loading its human nets, ~${mb} MB the first time`;
-const BIG = { cynical: nets(75), 'cynical-extreme': nets(75), alien: nets(85) };
+const BIG = { cynical: nets(45), 'cynical-extreme': nets(75), alien: nets(85) };
 
 // the options a visitor changed on an engine, name -> value. the rest stay at the engine's own defaults
 const tuned = e => { try { return JSON.parse(localStorage['chess.opts.' + e] || '{}') || {}; } catch { return {}; } };
@@ -618,7 +618,7 @@ function analyse() {
       drawEval();
       drawShapes();
     };
-    // a failed load (a dropped download of the wasm, cynical's 84 MB on a phone, or too little memory) starts again on
+    // a failed load (a dropped download of the wasm, cynical's 53 MB on a phone, or too little memory) starts again on
     // the same position, twice, a little later each time. leaving the position clears the timer and the retry with it
     w.onerror = () => {
       if (!mine()) return;
@@ -1521,7 +1521,7 @@ for (const s of [el.engine, el.multipv, el.level]) {
     try { localStorage['chess.' + s.id] = s.value; } catch {}
     s.blur();
     if (s === el.engine) {
-      // the big ones are 80 to 90 MB each compiled, so only the picked one stays. cache storage still has the rest
+      // the big ones are 50 to 90 MB each compiled, so only the picked one stays. cache storage still has the rest
       for (const e of Object.keys(BIG)) if (e !== el.engine.value) { delete wasm[`/chess/engines/${e}/`]; loaded.delete(`/chess/engines/${e}/`); }
       resetReview();
       drawOpts();

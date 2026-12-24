@@ -141,7 +141,7 @@ Things that look wrong at a glance but arent, so nobody "fixes" them:
   pinning is also the sort, the last pin sits on top. Notes store the uid, names are looked up in one batched firestore read
   and cached in memory so renames show on old notes.
 - The boot brotlis every page and asset once (`modules/precompress.js`), except files over 10 MB, which `compression` skips
-  too. Cynical's 84 MB wasm only shrinks to 90%, and squeezing it was most of the boot's memory peak on a 512 MB box.
+  too. The Cynicals' wasm (53 to 92 MB) only shrinks to 83-91%, and squeezing one was most of the boot's memory peak on a 512 MB box.
 - `/anime` does everything in the browser, the recommender in a worker. Its data is made every monday by the anime4 repo's
   weekly job on alwaysdata. `/api/anime` looks there every hour, keeps the last two sets in memory and hands them on
   (`api/anime.js`), so a new week needs no deploy. `animeSource` points it at a folder instead, `C:/anime4/data/site` say.
