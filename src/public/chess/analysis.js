@@ -647,56 +647,75 @@ const depth = () => DEPTH[el.engine.value] ?? 12;
 const lead = fen => [...fen.split(' ')[0]].reduce((s, c) => s + (VALUE[c.toLowerCase()] ?? 0) * (c < 'a' ? 1 : -1), 0);  // white's material lead
 const accuracy = loss => Math.min(100, Math.max(0, 103.1668 * Math.exp(-0.04354 * loss * 50) - 3.1669));  // lichess's, per move
 
-// review: one worker scores the main line position by position. a search to a fixed depth ends by itself, so unlike
-// live analysis the worker lives through the whole game and keeps its hash. the next position is always the first
-// unscored one, so moves added meanwhile get picked up. a score is white's win chance (-1..1), the engine's cp or mate
-// in white's view (null when it gave none), the best move and the line. once every position is scored, a second pass:
-// a move that looks bad gets a deeper look before it's called that (sure), one in twenty was fine after all. then the
-// ones whose next move could be great (wantsAlt) are searched again for two lines, alt is their win chances (null
-// when it wasn't needed or there's one legal move), a brilliant move's sacrifice is taken to find the answer that makes
-// it work, refute (its line, [] if there's none), and every position is searched as if the side to move passed, threat:
-// what the move that led there threatens, a score like the others (null in check, where nobody can pass), and next the
-// same after the best move where another one was played. those are shallower, a threat worth telling shows up early. a
-// second pass because two lines split the search, and those searches in the same hash, made the scores wobble. it
-// starts once the opening book is in
+// review: a worker scores the main line position by position. a search to a fixed depth ends by itself, so unlike live
+// analysis the worker lives through the whole game and keeps its hash. the next position is always the first unscored
+// one, so moves added meanwhile get picked up. a score is white's win chance (-1..1), the engine's cp or mate in white's
+// view (null when it gave none), the best move and the line. scored positions then get a second pass (pick):
+// doubt: a move that looks bad gets a deeper look before it's called that (sure), one in twenty was fine after all
+// alt: the ones whose next move could be great (wantsAlt) are searched for two lines, alt is their win chances (null when
+//   it wasn't needed or there's one legal move). not in the first search, two lines split it
+// refute: a brilliant move's sacrifice is taken to find the answer that makes it work (its line, [] if there's none)
+// threat: the position as if the side to move passed, what the move that led there threatens, a score like the others
+//   (null in check, where nobody can pass), and next: the same after the best move where another one was played. both
+//   shallower, a threat worth telling shows up early
+// each of these starts on an empty hash, or the marks would hang on what was searched before it. that also lets a second
+// worker do them while the first still scores, a third off the wait. only gojo gets one (it's the default, and small, the
+// cynicals would load 53 MB twice), on a machine with cores to spare. it starts once the opening book is in
 function review() {
   if (reviewer) return;
   if (!book) return void loadBook().then(() => reviewing() && review());
-  const e = el.engine.value, w = reviewer = spawn(e, { ...tuned(e), ...FAIR[e] }), d = depth();
-  let n, lines, kind, multi = 1;
-  const next = () => {
-    const line = walk(root);
-    kind = (n = line.find(n => !n.score)) ? 'score'
-      : (n = line.find(n => BAD.test(n.score.grade) && !n.score.sure && n.score.pv.length)) ? 'doubt'
-      : (n = line.find(wantsAlt)) ? 'alt'
-      : (n = line.find(n => n.score.grade === 'brilliant' && n.score.refute === undefined)) ? 'refute'
-      : (n = line.find(n => n.score.threat === undefined)) ? 'threat'
-      : (n = line.find(n => n.score.next === undefined && n.children[0])) ? 'next' : '';
-    if (!n) { w.terminate(); reviewer = null; return drawReview(); }
-    const g = new Chess(n.fen);
-    if (kind === 'score' && g.isGameOver()) return scored(n, { win: g.isCheckmate() ? (g.turn() === 'w' ? -1 : 1) : 0, cp: null, mate: null, pv: [], alt: null }), next();
-    const asks = kind === 'threat' || kind === 'next', swap = kind === 'next' && n.score.best && n.children[0].uci !== n.score.best;
+  const e = el.engine.value, d = depth(), two = e === 'gojo' && navigator.hardwareConcurrency > 3 && walk(root).filter(n => !n.score).length > 8;
+  // the workers, each with the job it's on: the position n, the kind and the lines so far
+  const hands = Array.from({ length: two ? 2 : 1 }, () => ({ w: spawn(e, { ...tuned(e), ...FAIR[e] }), n: null, kind: '', lines: [], multi: 1 }));
+  const run = reviewer = { terminate: () => hands.forEach(h => h.w.terminate()) };
+  // the next job for a worker, only the first one scores. a second look changes the grades of the two moves after it, so
+  // those go in order, and what hangs on a grade or a best move waits until everything up to there is settled
+  const pick = h => {
+    const line = walk(root), open = (n, kind) => !hands.some(x => x.n === n && x.kind === kind), bad = n => BAD.test(n.score.grade) && !n.score.sure && n.score.pv.length;
+    let n = h === hands[0] && line.find(n => !n.score);
+    if (n) return [n, 'score'];
+    let i = line.findIndex(n => !n.score || bad(n));
+    if (i < 0) i = line.length;
+    if (line[i]?.score && open(line[i], 'doubt')) return [line[i], 'doubt'];
+    const sure = line.slice(0, i);
+    return (n = sure.find((n, j) => j + 1 < i && open(n, 'alt') && wantsAlt(n))) ? [n, 'alt']
+      : (n = sure.find(n => n.score.grade === 'brilliant' && n.score.refute === undefined && open(n, 'refute'))) ? [n, 'refute']
+      : (n = line.find(n => n.score && n.score.threat === undefined && open(n, 'threat'))) ? [n, 'threat']
+      : (n = sure.find(n => n.score.next === undefined && n.children[0] && open(n, 'next'))) ? [n, 'next'] : null;
+  };
+  const next = h => {
+    const job = pick(h);
+    if (!job) {
+      // nothing to do yet, or all done
+      if (hands.every(h => !h.n)) { run.terminate(); reviewer = null; drawReview(); }
+      return;
+    }
+    const [n, kind] = job, g = new Chess(n.fen), swap = kind === 'next' && n.score.best && n.children[0].uci !== n.score.best;
+    if (kind === 'score' && g.isGameOver()) return scored(n, { win: g.isCheckmate() ? (g.turn() === 'w' ? -1 : 1) : 0, cp: null, mate: null, pv: [], alt: null }), next(h);
     if (swap) g.move(uciMove(n.score.best));
     const pass = (kind === 'threat' || swap) && !g.isGameOver() && flip(g.fen(), other(g.turn()));
-    if (asks && !pass) return n.score[kind] = null, next();
+    if ((kind === 'threat' || kind === 'next') && !pass) return n.score[kind] = null, next(h);
+    Object.assign(h, { n, kind, lines: [] });
     const k = kind === 'alt' ? 2 : 1;
-    if (k !== multi) w.postMessage(`setoption name MultiPV value ${multi = k}`);
-    lines = [];
-    w.postMessage(kind === 'refute' ? `position fen ${root.fen} moves ${[...path(n), n.score.sac.uci].join(' ')}` : pass ? `position fen ${pass.fen()}` : position(n));
-    w.postMessage(`go depth ${pass ? Math.max(5, d - 4) : kind === 'doubt' ? d + 2 : d}`);
+    if (kind !== 'score') h.w.postMessage('ucinewgame');
+    if (k !== h.multi) h.w.postMessage(`setoption name MultiPV value ${h.multi = k}`);
+    h.w.postMessage(kind === 'refute' ? `position fen ${root.fen} moves ${[...path(n), n.score.sac.uci].join(' ')}` : pass ? `position fen ${pass.fen()}` : position(n));
+    h.w.postMessage(`go depth ${pass ? Math.max(5, d - 4) : kind === 'doubt' ? d + 2 : d}`);
   };
-  w.onmessage = e => {
-    if (w !== reviewer) return;
+  const got = (h, data) => {
+    const { n, kind, lines } = h;
+    if (run !== reviewer || !n) return;
     // with the sacrifice taken or the move passed it's the other side's turn, with the best move played and then passed
     // it's n's again
-    const at = kind === 'refute' || kind === 'threat' ? { ply: n.ply + 1 } : n, info = parse(e.data, at), best = BEST.exec(e.data);
+    const at = kind === 'refute' || kind === 'threat' ? { ply: n.ply + 1 } : n, info = parse(data, at), best = BEST.exec(data);
     if (info) lines[info.k - 1] = info;
     if (!best) return;
     // the last depth's lines, best first (they come in search order, a later one can score a little higher)
     const side = at.ply % 2 ? -1 : 1, [top, alt] = lines.filter(Boolean).sort((a, b) => side * (worth(b) - worth(a)));
     const seen = top && { win: chance(top), cp: top.cp ?? null, mate: top.mate ?? null, pv: top.pv };
     if (kind === 'doubt') {
-      if (seen) scored(n, { ...seen, best: best[1], sure: true }); else n.score.sure = true;
+      const { threat } = n.score;
+      if (seen) scored(n, { ...seen, best: best[1], sure: true, ...threat !== undefined && { threat } }); else n.score.sure = true;
       // the next two moves' grades go by this score too
       for (let c = n.children[0], i = 0; c?.score && i < 2; c = c.children[0], i++) {
         const { grade, sac, loss, book, note, ...s } = c.score;
@@ -712,12 +731,17 @@ function review() {
     } else if (kind === 'threat' || kind === 'next') {
       n.score[kind] = seen ?? null;
       // it's in this move's note (what it threatens) and the next one's (what that does about it)
-      for (const x of [n, n.children[0]]) if (x) { delete x.score.note; if (x === cur) drawReview(); }
+      for (const x of [n, n.children[0]]) if (x?.score) { delete x.score.note; if (x === cur) drawReview(); }
     } else scored(n, { ...seen ?? { win: n.parent?.score.win ?? 0, cp: null, mate: null, pv: [] }, best: best[1] });
-    next();
+    // this may have given the other one something to do as well
+    h.n = null;
+    for (const x of hands) if (run === reviewer && !x.n) next(x);
   };
-  w.onerror = () => { reviewer = null; el.stats.textContent = 'engine failed to load, press review again'; };
-  next();
+  for (const h of hands) {
+    h.w.onmessage = e => got(h, e.data);
+    h.w.onerror = () => { if (run === reviewer) stopReview(); el.stats.textContent = 'engine failed to load, press review again'; };
+  }
+  hands.forEach(h => run === reviewer && next(h));
 }
 
 // a scored position needs its two lines when the main line goes on with the engine's move, played from a level or
@@ -1132,9 +1156,9 @@ function facts(fen, uci, p, line = [uci], pre = [], { mine = null, had = null, a
         ? ` while ${up} up` : '');
   if (m.promotion) add(70, 'promotes', `promotes to a ${NAMES[m.promotion]}${tail}${m.captured ? `, taking the ${name}` : ''}`, true);
   else if (could && won.net >= 1) {
-    const sum = amount(won.net, won.got, won.lost), one = quick && won.k === 1 && m.captured !== 'p';
+    const sum = amount(won.net, won.got, won.lost), one = quick && won.k === 1 && m.captured !== 'p', grab = quick && !retaken && m.captured === 'p' && won.net === 1;
     add(55 + 3 * Math.min(won.net, 9), 'wins' + won.net, (one && (!won.lost.length || sum === `a ${name}`) ? `wins the ${name}${tail}`
-      : one ? `takes the ${name}${tail}, winning ${sum}` : `wins ${sum}${quick ? tail : ''}`), true);
+      : one ? `takes the ${name}${tail}, winning ${sum}` : `${grab ? 'picks up' : 'wins'} ${sum}${quick ? tail : ''}`), true);
     out[0].more = more;
   } else if (first && prev?.to === then && w.base < 0 && !back) add(46, 'first', `${m.captured ? trade + tail : 'gives check'} before taking back on ${then}`);
   else if (back) add(46, 'back' + m.to, `takes the ${name} back${tail}`);
@@ -1234,6 +1258,25 @@ function facts(fen, uci, p, line = [uci], pre = [], { mine = null, had = null, a
   }
   const line1 = quiet && menOf(a, c, 'b').find(q => q.square !== m.to && b.get(q.square)?.type === q.type && room(a, q) - room(b, { ...q }) >= 3);
   if (line1) add(12, 'opens' + line1.square, `opens the way for ${the(line1)}`);
+  // small things for the moves nothing else explains
+  const king = men.find(q => q.type === 'k' && q.color === c).square, theirs = flip(b.fen(), opp);
+  if (m.piece === 'p') {
+    // the squares the pawn guards now, a minor piece that could have come to one, and a pawn of its own that goes there next
+    const near = [-1, 1].map(x => FILES[FILES.indexOf(m.to[0]) + x]).filter(Boolean).map(x => x + (+m.to[1] + up1));
+    const guest = !evades && theirs && near.map(sq => theirs.moves({ verbose: true }).find(x => x.to === sq && 'nb'.includes(x.piece) && !x.captured && !see(theirs, x.from) && !b.attackers(sq, c).some(q => b.get(q).type === 'p'))).find(Boolean);
+    if (guest && !m.captured) add(12, 'keep' + guest.to, `keeps the ${NAMES[guest.piece]} out of ${guest.to}`);
+    const next = line.slice(2, 5).find((u, i) => i % 2 === 0 && near.includes(u.slice(2, 4)) && a.get(u.slice(0, 2))?.type === 'p' && a.get(u.slice(0, 2)).color === c && u[0] === u[2]);
+    if (next && !m.captured && !'ah'.includes(next[0])) add(11, 'ready' + next.slice(2, 4), `prepares ${next.slice(2, 4)}`);
+    if (p < 16 && /[cf][45]/.test(m.to) && !m.captured) add(12, 'flank', 'fights for the centre');
+    // a way out for a king shut in on its back rank
+    const outs = g => [-1, 0, 1].map(x => (FILES[FILES.indexOf(king[0]) + x] ?? '') + (+home + up1)).filter(sq => sq.length === 2 && !g.get(sq) && !g.isAttacked(sq, opp)).length;
+    if (p > 15 && king[1] === home && !'de'.includes(king[0]) && men.some(q => q.color === opp && 'qr'.includes(q.type)) && !outs(b) && outs(a)) add(11, 'luft', 'gives the king an escape square');
+  }
+  const linked = g => {
+    const rs = menOf(g, c, 'r').filter(q => q.square[1] === home).map(q => FILES.indexOf(q.square[0])).sort();
+    return rs.length === 2 && [...FILES].slice(rs[0] + 1, rs[1]).every(x => !g.get(x + home));
+  };
+  if ('nbqk'.includes(m.piece) && !m.captured && linked(a) && !linked(b)) add(11, 'link', 'connects the rooks');
   if (m.piece === 'k' && !evades && !queens.length && men.length <= 20) {
     const far = q => Math.max(Math.abs(FILES.indexOf(q[0]) - 3.5), Math.abs(q[1] - 4.5));
     if (far(m.to) < far(m.from)) add(9, 'middle', 'brings the king toward the middle');
@@ -1440,7 +1483,7 @@ function reason(n, me, best, bestLine, bs, pre, had) {
     if (what) add(h.gain + .5, (h.own || h.gain < VALUE[h.type] ? `it loses ${what} to ${h.by}`
       : h.left ? `it stops guarding ${what}` : `it leaves ${what} hanging`) + (h.first ? after : ''));
   }
-  if (down >= 1) add(down + .3, (!/^wins/.test(answer) || W.k > 6 || W.soon?.net >= W.net - 1) && tactic || W.net > 0 && W.k > 0
+  if (down >= 1) add(down + .3, (!/^(wins|picks)/.test(answer) || W.k > 6 || W.soon?.net >= W.net - 1) && tactic || W.net > 0 && W.k > 0
     && `${SIDE[opp]} wins ${amount(W.net, W.got, W.lost)} with ${sanLine(n.fen, n.ply, S.pv.slice(0, W.k)).join(' ')}`);
   const gains = bs.filter(f => f.why || f.key.startsWith('back'));
   if (up >= 1) add(up, gains.length ? `it misses ${best}, which ${tell(gains).split(', ')[0]}`
