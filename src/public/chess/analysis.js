@@ -1128,10 +1128,10 @@ function ahead(g, c) {
 // won when it is in both
 const the = p => p.type === 'k' ? 'the king' : `the ${NAMES[p.type]} on ${p.square}`, list = l => l.map(the).join(' and ');
 function facts(fen, uci, p, line = [uci], pre = [], { mine = null, had = null, also = null } = {}) {
-  const b = new Chess(fen), a = new Chess(fen), m = a.move(uciMove(uci)), c = m.color, opp = other(c), check = a.inCheck(), out = [];
+  const b = new Chess(fen), a = new Chess(fen), m = a.move(uciMove(uci)), c = m.color, opp = other(c), check = a.inCheck(), out = [], d = discovered(b, a, m), bare = d?.target.type === 'k';
   const add = (w, key, t, why = false) => out.push({ w, key, t, why });
   if (a.isCheckmate()) return [{ w: 100, key: 'mate', t: 'mates', why: true }];
-  const evades = b.inCheck(), tail = check ? ' with check' : '', men = a.board().flat().filter(Boolean), told = new Set();
+  const evades = b.inCheck(), tail = check && !bare ? ' with check' : '', men = a.board().flat().filter(Boolean), told = new Set();
   const prev = pre.findLast(x => x.captured && x.color === opp), retaken = !!m.captured && line[1]?.slice(2, 4) === m.to;
   // a piece the mover attacks after the move and didn't before it. asked of the squares, legal moves would call
   // everything new after a check
@@ -1150,7 +1150,7 @@ function facts(fen, uci, p, line = [uci], pre = [], { mine = null, had = null, a
   // it could already take there, and takes this first
   const first = (check || m.captured) && !!then && then !== m.to && VALUE[b.get(then)?.type] > 1 && b._moves().some(x => x.to === x88(then));
   const more = quick || !won ? '' : (first && retaken && won.k === 3 ? ' with an in-between move, '
-      : ', ') + `${sanLine(fen, p, line.slice(0, won.k)).join(' ')}`;
+      : ', ') + `${sanLine(fen, p, line.slice(0, won.k > 7 ? 5 : won.k)).join(' ')}${won.k > 7 ? ' …' : ''}`;
   const up = m.captured && m.captured !== 'p' && ahead(b, c), trade = !m.captured ? '' : !retaken && !see(a, m.to) ? `takes the ${name}`
     : (m.piece === m.captured ? `trades ${NAMES[m.piece]}s` : `trades the ${NAMES[m.piece]} for the ${name}`) + (up && m.piece === m.captured
         ? ` while ${up} up` : '');
@@ -1167,7 +1167,7 @@ function facts(fen, uci, p, line = [uci], pre = [], { mine = null, had = null, a
   else if (could && check) { add(44, 'regain', `wins back ${amount(won.net - w.base, won.fresh, won.spent)}`, true); out[0].more = more; }
 
   // tactics. a fork and a trap have to pay in the line: something falls, for the trap that piece
-  const f = fork(a, m), d = discovered(b, a, m), l = pin(a, m), tr = trapped(b, a, m), pays = line.length < 3 || won && won.net - w.base >= 1;
+  const f = fork(a, m), l = pin(a, m), tr = trapped(b, a, m), pays = line.length < 3 || won && won.net - w.base >= 1;
   if (f && pays) { add(58, 'fork' + f.map(q => q.square), `forks ${list(f)}`, true); f.forEach(q => told.add(q.square)); }
   if (d) {
     add(d.target.type === 'k' ? d.double ? 56 : 45 : 52, 'disc' + d.target.square, d.target.type !== 'k' ? `uncovers an attack on ${the(d.target)}${tail}`
@@ -1203,8 +1203,20 @@ function facts(fen, uci, p, line = [uci], pre = [], { mine = null, had = null, a
       && !out.some(x => x.key === 'hit' + from) && !told.has(from)
     && fresh({ square: from }) && !(b.isAttacked(from, c) && !evades && see(flip(fen, opp) ?? b, from)) && flip(a.fen(), c);
   if (pass && see(pass, from) >= 1) add(28, 'hit' + from, `attacks ${the({ ...runs, square: from })}`);
+  // it steps between a piece it attacks and the one guarding that
+  const now = !m.captured && !check && !retaken && flip(a.fen(), c);
+  if (now) for (const q of men.filter(q => q.color === opp && 'nbrq'.includes(q.type) && !told.has(q.square) && !out.some(x => x.key === 'hit' + q.square))) {
+    const held = a.attackers(q.square, opp), off = b.attackers(q.square, opp).find(d => 'brq'.includes(a.get(d)?.type) && !held.includes(d));
+    const gain = off && see(now, q.square);
+    if (!(gain >= 1) || see(b, q.square) >= gain) continue;
+    add(30, 'cut' + q.square, `cuts ${the({ ...a.get(off), square: off })} off from guarding ${the(q)}`, true);
+    told.add(q.square);
+    break;
+  }
   // the threat it was up against, when that's gone after it and the engine doesn't play it next (or soon, after a check)
-  const met = had && !(check ? line.slice(0, 6) : line.slice(0, 2)).includes(had.uci) && parries(b, a, m, had);
+  const still = had && !had.mate && line.length > 2 && swing(a.fen(), line.slice(1), opp).soon?.net >= had.net;
+  let met = had && !(check ? line.slice(0, 6) : line.slice(0, 2)).includes(had.uci) && parries(b, a, m, had);
+  if (met && still && met[1].startsWith('stop')) met = null;
   // taking a piece that's of the kind it saves, or the threatening one itself, says it already
   if (met && !(m.captured && (met[1].startsWith('save') ? m.piece === m.captured : had.uci.slice(0, 2) === m.to))) add(...met);
 
@@ -1261,12 +1273,10 @@ function facts(fen, uci, p, line = [uci], pre = [], { mine = null, had = null, a
   // small things for the moves nothing else explains
   const king = men.find(q => q.type === 'k' && q.color === c).square, theirs = flip(b.fen(), opp);
   if (m.piece === 'p') {
-    // the squares the pawn guards now, a minor piece that could have come to one, and a pawn of its own that goes there next
+    // the squares the pawn guards now and a minor piece that could have come to one
     const near = [-1, 1].map(x => FILES[FILES.indexOf(m.to[0]) + x]).filter(Boolean).map(x => x + (+m.to[1] + up1));
     const guest = !evades && theirs && near.map(sq => theirs.moves({ verbose: true }).find(x => x.to === sq && 'nb'.includes(x.piece) && !x.captured && !see(theirs, x.from) && !b.attackers(sq, c).some(q => b.get(q).type === 'p'))).find(Boolean);
     if (guest && !m.captured) add(12, 'keep' + guest.to, `keeps the ${NAMES[guest.piece]} out of ${guest.to}`);
-    const next = line.slice(2, 5).find((u, i) => i % 2 === 0 && near.includes(u.slice(2, 4)) && a.get(u.slice(0, 2))?.type === 'p' && a.get(u.slice(0, 2)).color === c && u[0] === u[2]);
-    if (next && !m.captured && !'ah'.includes(next[0])) add(11, 'ready' + next.slice(2, 4), `prepares ${next.slice(2, 4)}`);
     if (p < 16 && /[cf][45]/.test(m.to) && !m.captured) add(12, 'flank', 'fights for the centre');
     // a way out for a king shut in on its back rank
     const outs = g => [-1, 0, 1].map(x => (FILES[FILES.indexOf(king[0]) + x] ?? '') + (+home + up1)).filter(sq => sq.length === 2 && !g.get(sq) && !g.isAttacked(sq, opp)).length;
@@ -1283,7 +1293,7 @@ function facts(fen, uci, p, line = [uci], pre = [], { mine = null, had = null, a
   }
   if (quiet && 'nbrq'.includes(m.piece) && room(a, { type: m.piece, color: c, square: m.to }) - room(b, { type: m.piece, color: c, square: m.from }) >= 3)
     add(8, 'room', `gives the ${NAMES[m.piece]} more room`);
-  if (check && !out.some(x => x.t.endsWith('check') || x.key.startsWith('fork'))) add(10, 'check', 'gives check');
+  if (check && !bare && !out.some(x => x.t.endsWith('check') || x.key.startsWith('fork'))) add(10, 'check', 'gives check');
   return out.sort((x, y) => y.w - x.w);
 }
 // whether move m from b to a deals with the other side's threat H, as the arguments of the fact that says so
@@ -1311,11 +1321,12 @@ function tell(fs, why = false) {
   if (!x) return '';
   // the second only when it adds something: not a check beside a stronger move, and not a weak one beside a big one
   const two = y && y.w >= (x.w >= 40 ? 25 : 13) && !x.t.includes(',') && !(x.key.startsWith('trade') && y.key.startsWith('hit'))
-      && !(x.key === 'castle' && y.key === 'clear');
+      && !(x.key === 'castle' && y.key === 'clear') && !(x.key.startsWith('wins') && y.t.endsWith('winning ' + x.t.slice(5)));
   if (!two) return x.t + (x.more ?? '');
   if (y.t.startsWith('puts the ') && x.t.endsWith(y.t.split(' ')[2])) return `${x.t} and puts it${y.t.slice(9 + y.t.split(' ')[2].length)}`;
+  if (x.t.startsWith('attacks ') && y.t.startsWith('attacks ')) return `${x.t} and ${y.t.slice(8)}`;
   // the tactic comes before what it wins
-  return x.key.startsWith('wins') && x.more && y.why || y.key.startsWith('trade') ? `${y.t} and ${x.t}` : `${x.t} and ${y.t}`;
+  return x.key.startsWith('wins') && (x.more || x.late) && (y.why || y.key.startsWith('hit')) || y.key.startsWith('trade') ? `${y.t} and ${x.t}` : `${x.t} and ${y.t}`;
 }
 
 // what the played move lets the other side take: a piece or pawn of the mover's that stands where it stood after the
@@ -1342,6 +1353,25 @@ function hung(fen, uci, pv) {
   return most;
 }
 
+// the engine's line from the move before n, from here on, when it went this way
+function seen(n) {
+  const G = n.parent?.score;
+  return G?.pv?.[0] === n.uci && G.pv[1] === n.score.best ? G.pv.slice(1) : null;
+}
+// what playing a line gets: its first move does it, or the move after the answer, or the line as a whole. '' when it's
+// nothing to speak of. bs: what the first move does, up: the line's material (swing) when it wins some
+function plan(n, line, bs, up) {
+  const fen = n.parent.fen, bare = l => l.map(f => ({ ...f, more: '', late: !!f.more })), own = bare(bs.filter(f => f.why || f.w >= 27 && !/^(trade|stop)/.test(f.key) || /^(back[a-h]|first)/.test(f.key)));
+  const why = own.some(f => f.why || f.key.startsWith('back')), best = sanOf(fen, line[0]) + (line[2] === n.uci ? ' first' : '');
+  if (why && (!up || own.some(f => f.w >= 44))) return `${best}, which ${tell(own)}`;
+  if (!up) return '';
+  if (line.length > 2 && line[2] !== n.uci) {
+    const h = new Chess(fen), two = line.slice(0, 2).map(u => h.move(uciMove(u)));
+    const then = tell(bare(facts(h.fen(), line[2], n.parent.ply + 2, line.slice(2), run(n.parent, two)).filter(f => f.w >= 50 && !/^promotes/.test(f.key))), true);
+    if (then) return `${best} and then ${sanOf(h.fen(), line[2])}, which ${then}`;
+  }
+  return `${best}, which ${own.length ? own[0].t + ' and ' : ''}wins ${amount(up.net, up.got, up.lost)}`;
+}
 // a move's note: what it is, what it does and why, and the engine's line from before it when it played something else
 function note(n) {
   const S = n.score, P = n.parent.score, p = n.parent.ply, me = p % 2 ? 'b' : 'w', s = me === 'w' ? 1 : -1, x = s * S.win, was = s * P.win;
@@ -1355,7 +1385,7 @@ function note(n) {
   // what the best move does that this one doesn't
   const after = line && new Chess(n.parent.fen);
   if (after) after.move(uciMove(P.best));
-  const all = line ? facts(n.parent.fen, P.best, p, bestLine, pre, { mine: menace(after.fen(), P.next, P, me), had })
+  const all = line ? facts(n.parent.fen, P.best, p, bestLine, pre, { mine: menace(after.fen(), P.next, P, me), had, also: seen(n.parent) })
       : [], bs = all.filter(f => !fs.some(g => g.key === f.key || g.key === 'castle' && f.key === 'clear')), bestDoes = tell(bs);
   const mine = Math.sign(S.mate ?? 0) === s, lost = Math.sign(S.mate ?? 0) === -s, N = Math.abs(S.mate ?? 0);
   // a brilliant move says what answers its sacrifice, once that's been searched (review), else how the game stands
@@ -1366,9 +1396,17 @@ function note(n) {
     return { text: `${n.san} is brilliant: ${S.sac.by} would win the ${NAMES[S.sac.piece]}, but `
       + (why ? `${answer} ${why}` : mine ? 'it forces mate' : answer ? `after ${answer} ${stands}` : stands) };
   }
-  if (S.grade === 'great') return { text: `${n.san} is a great move: ${does ? `it ${does}, and ` : ''}nothing else `
+  const big = tell(fs.filter(f => f.w > 12));
+  if (S.grade === 'great') return { text: `${n.san} is a great move: ${big ? `it ${big}, and ` : ''}nothing else `
     + (was > .5 ? `keeps ${SIDE[me]} winning` : was >= .15 ? `keeps ${SIDE[me]} better` : 'holds the balance') };
-  if (S.grade === 'miss') return { text: `${n.san} is a missed win: ${best}${bestDoes ? `, which ${bestDoes},` : ''} would have punished ${opp}'s ${P.grade}`, line };
+  if (S.grade === 'miss') {
+    // something small isn't what wins, then the line says it better
+    const big = tell(bs.filter(f => f.w > 18 && !/^(stop|evade|castle|outpost|offer)/.test(f.key) && !f.t.startsWith('trades'))), B = swing(n.parent.fen, bestLine, me, pre);
+    const wins = plan(n, bestLine, bs, B.net - B.base >= 1 && B.net > swing(n.parent.fen, [n.uci, ...S.pv], me, pre).net && B) || big && `${best}, which ${big}`;
+    const now = N && lost ? `, now ${opp} has mate in ${N}` : x <= -.15 ? `, now ${opp} is ${x < -.5 ? 'winning' : 'better'}` : '';
+    return { text: `${n.san} is a missed win: ${wins ? wins + ',' : bestLine.length > 2 ? `${best} (${sanLine(n.parent.fen, p, bestLine.slice(0, 3)).join(' ')})`
+      : best} would have punished ${opp}'s ${P.grade}${now}`, line };
+  }
   if (S.grade) return { text: `${n.san} is ${S.grade === 'inaccuracy' ? 'an' : 'a'} ${S.grade}: ${reason(n, me, best, bestLine, bs, pre, had)}`, line };
   // ungraded: nothing much lost, also when the game was already decided either way
   const only = new Chess(n.parent.fen)._moves().length === 1, is = only ? 'is the only legal move' : 'is the best move';
@@ -1388,6 +1426,7 @@ function note(n) {
   const drop = hung(n.parent.fen, n.uci, S.pv), gap = P.cp != null && S.cp != null ? s * (P.cp - S.cp) : 99;
   if (drop?.first && Math.abs(was) > .5 && !fs.some(f => /^(wins|back|trade)/.test(f.key)) && gap > 50)
     return { text: `${n.san} gives up the ${NAMES[drop.type]} on ${drop.sq}, but ${SIDE[me]} ${was > 0 ? 'is still winning' : 'was lost anyway'}`, line };
+  if (Math.sign(P.mate ?? 0) === s) return { text: `${n.san} is ${gap <= 15 ? 'good' : 'fine'}${does ? `, it ${does}` : ''}, but ${best} was mate in ${Math.abs(P.mate)}`, line };
   const same = does && all[0]?.key === fs[0].key && fs[0].key !== 'evade', it = `${n.san} is ${gap <= 15 ? 'good' : 'fine'}${does ? `, it ${does}` : ''}`;
   if (gap <= 15) return { text: it + (same ? `, and so did the engine's ${best}` : `, about as good as the engine's ${best}`), line };
   return { text: `${it}, but ${best} ` + (same ? 'did that a bit better' : `was a bit better${bestDoes ? `, it ${bestDoes}` : ''}`), line };
@@ -1413,7 +1452,7 @@ function flaw(n, me, best, bestLine) {
     const can = z._moves().find(x => alg(x.from) + alg(x.to) === reply.from + reply.to);
     let stops = !can;
     if (can) { z._makeMove(can); stops = see(z, reply.to) >= 2; z._undoMove(); }
-    if (stops) return `it lets ${SIDE[opp]} play ${reply.san}, which ${best} would have stopped`;
+    if (stops) return `it lets ${SIDE[opp]} play ${reply.san}, which ${best === reply.san ? `playing ${best} first` : best} would have stopped`;
   }
   if (reply && !reply.captured && bestLine[1] !== S.pv[0] && S.pv[1]) {
     // the reply's piece hits one that then has to go
@@ -1485,17 +1524,25 @@ function reason(n, me, best, bestLine, bs, pre, had) {
   }
   if (down >= 1) add(down + .3, (!/^(wins|picks)/.test(answer) || W.k > 6 || W.soon?.net >= W.net - 1) && tactic || W.net > 0 && W.k > 0
     && `${SIDE[opp]} wins ${amount(W.net, W.got, W.lost)} with ${sanLine(n.fen, n.ply, S.pv.slice(0, W.k)).join(' ')}`);
-  const gains = bs.filter(f => f.why || f.key.startsWith('back'));
-  if (up >= 1) add(up, gains.length ? `it misses ${best}, which ${tell(gains).split(', ')[0]}`
-      : `it misses ${best}, which wins ${amount(B.net, B.got, B.lost)}`);
+  const misses = up >= 1 ? plan(n, bestLine, bs, B) : '';
+  if (misses) add(up, `it misses ${misses}`);
   add(.9, tactic);
   add(.8, bs.some(f => f.why) && `it misses ${best}, which ${tell(bs, true)}`);
-  if (why.length) return why.sort((x, y) => y.v - x.v)[0].t;
-  const plain = tell(bs), bad = flaw(n, me, best, bestLine), mine = also && menace(kid.fen, kid.score.threat, kid.score, opp);
+  // a pawn doesn't explain a move that cost five, then how the game turned comes first
+  const cost = P.cp != null && S.cp != null ? s * (P.cp - S.cp) : 0, top = why.sort((x, y) => y.v - x.v)[0], x = s * S.win, turn = turned(s * P.win, x, me);
+  const small = cost >= 400 && top?.v < 2 && !(top.t === tactic && W.soon?.net >= 2), missed = small && top.t.startsWith('it misses');
+  if (top && small && top.t === tactic && answer) return `${turn} after ${reply}, which ${answer}`;
+  if (top && !missed) return top.t;
+  const bad = flaw(n, me, best, bestLine), mine = also && menace(kid.fen, kid.score.threat, kid.score, opp);
   const replies = reply && bestLine[1] !== S.pv[0] && facts(n.fen, S.pv[0], n.ply, S.pv, ran, { mine }).filter(f => /^(hit|centre|break|outpost|file|seventh|passed|king|double|uncastle|offer|castle)/.test(f.key));
-  return (bad || turned(s * P.win, s * S.win, me) + (replies?.length ? ` after ${reply}, which ${replies[0].t}`
-    : S.pv.length > 2 && bestLine[1] !== S.pv[0] ? ` after ${sanLine(n.fen, n.ply, S.pv.slice(0, 3)).join(' ')}` : '')) + (best && n.uci !== P.best
-        && !bad.includes(best) ? `, ${best} was better${plain ? `: it ${plain}` : ''}` : '');
+  const how = turn + (replies?.length ? ` after ${reply}, which ${replies[0].t}` : S.pv.length > 2 && bestLine[1] !== S.pv[0] && !missed
+    ? ` after ${sanLine(n.fen, n.ply, S.pv.slice(0, 3)).join(' ')}` : '');
+  if (missed && misses) return `${how}, and it misses ${misses}`;
+  // a weak spot alone doesn't say how much it cost either
+  const old = s * P.win, stands = !bad || cost < 200 ? '' : old < -.5 || old <= -.15 && x >= -.5 ? `, and ${SIDE[opp]}'s lead grows` : x <= -.15 ? `, and ${SIDE[opp]} is ${x < -.5 ? 'winning' : 'better'} now`
+    : old < .15 ? '' : `, and ${x < .15 ? '' : 'some of '}${SIDE[me]}'s lead is gone`;
+  const plain = tell(stands ? bs.slice(0, 1) : bs);
+  return (bad ? bad + stands : how) + (best && n.uci !== P.best && !bad.includes(best) ? `${stands ? '.' : ','} ${best} was better${plain ? `: it ${plain}` : ''}` : '');
 }
 
 // the eval graph (white's win chance, lichess style: white's area under the line) with the grades as ticks and where
